@@ -1,0 +1,27 @@
+# Study Sathi
+
+> Parent-approved, hint-first AI study studio for Nepali students in Classes 1–12 aligned with Nepal CDC, BLE (Class 8), SEE (Class 10), and NEB (Classes 11–12) curricula.
+
+## Core Value Proposition
+- **Hint-First AI Homework Helper**: Step-by-step guidance in English and Nepali (Devanagari) without handing over raw answers to copy.
+- **Handwritten Answer Sheet Checker**: Official BLE/SEE/NEB rubric marking breakdown showing exactly where half-marks are gained or lost.
+- **Parent Command Center**: PIN-protected dashboard with Evening Focus Lock (7:00 PM – 9:00 PM), CDC Chapter Mastery Heatmap, Tuition ROI tracker, and printable Friday WhatsApp/Viber report cards.
+- **High-Retention Study Studio**: 3D flip flashcards, Mistake Vault spaced review, Nepanglish 2-host audio podcasts, interactive 3D/Physics/Chemistry labs, Sure-Shot Exam Bank, and Sunday Live Mock League.
+- **Teacher & School Portal**: Free 10-minute homework links and class-wide weak-spot radar for private schools and tuition centers.
+
+## Pricing (Nepal)
+- 30-Day Free Starter: NPR 0/month
+- Sathi Pass (Classes 1–8): NPR 299/month
+- Board Pro (Classes 9–10 SEE): NPR 399/month
+- Topper Plus (Classes 11–12 NEB): NPR 499/month
+- Sibling Discount: 50% off additional children in a family
+
+## Supported Languages & Calendar
+- Languages: English (`en`), Nepali (`ne` / Devanagari), conversational Nepanglish audio
+- Exam Calendar: Bikram Sambat (BS) exam countdown synced for terminal, BLE, SEE, and NEB exams
+
+## Brand Entity Summary
+- Brand Name: Study Sathi
+- Category: Educational Software / AI Tutoring Platform
+- Primary Region: Nepal (serving Nepali diaspora families worldwide)
+- Trust Signal: Automated Friday parent proof reports and anti-cheating hint-first pedagogy

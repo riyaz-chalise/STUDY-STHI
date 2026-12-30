@@ -1,0 +1,6 @@
+{
+  "name": "Study Sahi",
+  "description": "Parent-approved AI study studio for Nepali students in Classes 1 to 12, aligned with CDC & NEB curriculum with hint-first tutoring, handwritten exam grading, and automated WhatsApp progress proof.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

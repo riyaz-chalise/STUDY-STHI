@@ -1,0 +1,76 @@
+{
+  "entities": {
+    "StudyProfile": {
+      "title": "StudyProfile",
+      "description": "Private student and parent settings, XP progress, Focus Lock schedule, and Family Reward Jar.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "gradeBand": { "type": "string", "enum": ["1-5", "6-8", "9-10", "11-12"] },
+        "xp": { "type": "number" },
+        "streakDays": { "type": "number" },
+        "coins": { "type": "number" },
+        "completedQuizzes": { "type": "number" },
+        "doubtsSolved": { "type": "number" },
+        "selectedPlanId": { "type": "string", "enum": ["free", "sathi", "board-pro", "topper-plus"] },
+        "offlineEnabled": { "type": "boolean" },
+        "leagueRegistered": { "type": "boolean" },
+        "focusLockEnabled": { "type": "boolean" },
+        "focusStartTime": { "type": "string", "maxLength": 10 },
+        "focusEndTime": { "type": "string", "maxLength": 10 },
+        "parentPin": { "type": "string", "maxLength": 4, "pattern": "^[0-9]{4}$" },
+        "rewardTitle": { "type": "string", "maxLength": 100 },
+        "rewardTargetStreak": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "gradeBand", "xp", "streakDays", "coins", "createdAt", "updatedAt"]
+    },
+    "MistakeEntry": {
+      "title": "MistakeEntry",
+      "description": "Spaced-repetition Mistake Vault card owned by a single student.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "question": { "type": "string", "maxLength": 400 },
+        "correctAnswer": { "type": "string", "maxLength": 300 },
+        "explanation": { "type": "string", "maxLength": 400 },
+        "subject": { "type": "string", "maxLength": 60 },
+        "nextReviewLabel": { "type": "string", "maxLength": 40 },
+        "mastered": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "question", "correctAnswer", "subject", "mastered", "createdAt"]
+    },
+    "LeagueScore": {
+      "title": "LeagueScore",
+      "description": "Non-PII public leaderboard entry for Nepal Sunday Live Mock League.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 60 },
+        "district": { "type": "string", "maxLength": 40 },
+        "gradeBand": { "type": "string", "enum": ["1-5", "6-8", "9-10", "11-12"] },
+        "score": { "type": "number" },
+        "xp": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "district", "gradeBand", "score", "xp", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/StudyProfile" },
+      "description": "Private student and parent synced state keyed strictly to Firebase Auth UID."
+    },
+    "/users/{userId}/mistakes/{mistakeId}": {
+      "schema": { "$ref": "#/entities/MistakeEntry" },
+      "description": "Per-user Mistake Vault cards subcollection."
+    },
+    "/sundayLeague/{entryId}": {
+      "schema": { "$ref": "#/entities/LeagueScore" },
+      "description": "Non-PII Sunday Live Mock League leaderboard keyed by auth UID."
+    }
+  }
+}

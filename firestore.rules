@@ -1,0 +1,169 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidGradeBand(g) {
+      return g in ['1-5', '6-8', '9-10', '11-12'];
+    }
+    function isValidPlanId(p) {
+      return p in ['free', 'sathi', 'board-pro', 'topper-plus'];
+    }
+
+    // Validation Blueprint: StudyProfile
+    function isValidProfile(data, userId) {
+      return data.ownerId is string && data.ownerId == userId
+        && data.gradeBand is string && isValidGradeBand(data.gradeBand)
+        && data.xp is number && data.xp >= 0 && data.xp <= 1000000
+        && data.streakDays is number && data.streakDays >= 0 && data.streakDays <= 3650
+        && data.coins is number && data.coins >= 0 && data.coins <= 1000000
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 80))
+        && (!('completedQuizzes' in data) || (data.completedQuizzes is number && data.completedQuizzes >= 0 && data.completedQuizzes <= 100000))
+        && (!('doubtsSolved' in data) || (data.doubtsSolved is number && data.doubtsSolved >= 0 && data.doubtsSolved <= 100000))
+        && (!('selectedPlanId' in data) || (data.selectedPlanId is string && isValidPlanId(data.selectedPlanId)))
+        && (!('offlineEnabled' in data) || data.offlineEnabled is bool)
+        && (!('leagueRegistered' in data) || data.leagueRegistered is bool)
+        && (!('focusLockEnabled' in data) || data.focusLockEnabled is bool)
+        && (!('focusStartTime' in data) || (data.focusStartTime is string && data.focusStartTime.size() <= 10))
+        && (!('focusEndTime' in data) || (data.focusEndTime is string && data.focusEndTime.size() <= 10))
+        && (!('parentPin' in data) || (data.parentPin is string && data.parentPin.size() == 4 && data.parentPin.matches('^[0-9]{4}$')))
+        && (!('rewardTitle' in data) || (data.rewardTitle is string && data.rewardTitle.size() <= 100))
+        && (!('rewardTargetStreak' in data) || (data.rewardTargetStreak is number && data.rewardTargetStreak >= 1 && data.rewardTargetStreak <= 365));
+    }
+
+    // Validation Blueprint: MistakeEntry
+    function isValidMistake(data, userId) {
+      return data.ownerId is string && data.ownerId == userId
+        && data.question is string && data.question.size() > 0 && data.question.size() <= 400
+        && data.correctAnswer is string && data.correctAnswer.size() > 0 && data.correctAnswer.size() <= 300
+        && (!('explanation' in data) || (data.explanation is string && data.explanation.size() <= 400))
+        && data.subject is string && data.subject.size() > 0 && data.subject.size() <= 60
+        && (!('nextReviewLabel' in data) || (data.nextReviewLabel is string && data.nextReviewLabel.size() <= 40))
+        && data.mastered is bool;
+    }
+
+    // Validation Blueprint: LeagueScore (NO PII allowed)
+    function isValidLeagueScore(data, entryId) {
+      return data.ownerId is string && data.ownerId == entryId && data.ownerId == request.auth.uid
+        && data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 60
+        && data.district is string && data.district.size() > 0 && data.district.size() <= 40
+        && data.gradeBand is string && isValidGradeBand(data.gradeBand)
+        && data.score is number && data.score >= 0 && data.score <= 100
+        && data.xp is number && data.xp >= 0 && data.xp <= 1000000;
+    }
+
+    // Private per-user StudyProfile (strict owner-only, NO list scraping)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && incoming().keys().hasAll(['ownerId', 'gradeBand', 'xp', 'streakDays', 'coins', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly([
+          'ownerId', 'displayName', 'gradeBand', 'xp', 'streakDays', 'coins',
+          'completedQuizzes', 'doubtsSolved', 'selectedPlanId', 'offlineEnabled',
+          'leagueRegistered', 'focusLockEnabled', 'focusStartTime', 'focusEndTime',
+          'parentPin', 'rewardTitle', 'rewardTargetStreak', 'createdAt', 'updatedAt'
+        ])
+        && isValidProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'gradeBand', 'xp', 'streakDays', 'coins',
+          'completedQuizzes', 'doubtsSolved', 'selectedPlanId', 'offlineEnabled',
+          'leagueRegistered', 'focusLockEnabled', 'focusStartTime', 'focusEndTime',
+          'parentPin', 'rewardTitle', 'rewardTargetStreak', 'updatedAt'
+        ]);
+
+      allow delete: if isVerified() && isValidId(userId) && isOwner(userId);
+
+      // Subcollection: Mistake Vault (Master Gate: owner must match parent doc UID)
+      match /mistakes/{mistakeId} {
+        allow get: if isValidId(userId) && isValidId(mistakeId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(mistakeId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().keys().hasAll(['ownerId', 'question', 'correctAnswer', 'subject', 'mastered', 'createdAt'])
+          && incoming().keys().hasOnly([
+            'ownerId', 'question', 'correctAnswer', 'explanation', 'subject',
+            'nextReviewLabel', 'mastered', 'createdAt'
+          ])
+          && isValidMistake(incoming(), userId)
+          && incoming().createdAt == request.time;
+
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(mistakeId)
+          && isOwner(userId)
+          && isValidMistake(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['mastered', 'nextReviewLabel']);
+
+        allow delete: if isVerified() && isValidId(userId) && isValidId(mistakeId) && isOwner(userId);
+      }
+    }
+
+    // Non-PII public leaderboard for Sunday Live Mock League
+    match /sundayLeague/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId);
+      allow list: if isSignedIn() && resource.data.score >= 0 && resource.data.score <= 100;
+
+      allow create: if isVerified()
+        && isValidId(entryId)
+        && entryId == request.auth.uid
+        && incoming().keys().hasAll(['ownerId', 'displayName', 'district', 'gradeBand', 'score', 'xp', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'displayName', 'district', 'gradeBand', 'score', 'xp', 'updatedAt'])
+        && isValidLeagueScore(incoming(), entryId)
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(entryId)
+        && entryId == request.auth.uid
+        && isValidLeagueScore(incoming(), entryId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'district', 'gradeBand', 'score', 'xp', 'updatedAt']);
+
+      allow delete: if isVerified() && isValidId(entryId) && entryId == request.auth.uid;
+    }
+  }
+}
