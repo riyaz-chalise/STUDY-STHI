@@ -1,8 +1,11 @@
 import { initializeApp } from 'firebase/app';
 import {
+  FacebookAuthProvider,
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
+  deleteUser,
   getAuth,
+  reload,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
@@ -13,6 +16,7 @@ import {
 } from 'firebase/auth';
 import {
   doc,
+  deleteDoc,
   getDoc,
   getDocFromServer,
   initializeFirestore,
@@ -20,7 +24,6 @@ import {
   setDoc,
   updateDoc,
   collection,
-  deleteDoc,
   getDocs,
   limit,
   orderBy,
@@ -127,9 +130,15 @@ if (typeof window !== 'undefined') {
 }
 
 const googleProvider = new GoogleAuthProvider();
+const facebookProvider = new FacebookAuthProvider();
 
 export async function signInWithGoogle(): Promise<User> {
   const cred = await signInWithPopup(auth, googleProvider);
+  return cred.user;
+}
+
+export async function signInWithFacebook(): Promise<User> {
+  const cred = await signInWithPopup(auth, facebookProvider);
   return cred.user;
 }
 
@@ -151,19 +160,54 @@ export async function signUpWithEmail(
   try {
     await sendEmailVerification(cred.user);
   } catch {
-    // Do not block account creation if verification email cannot send immediately
+    // Non-blocking: user can still study locally and resend later
   }
   return cred.user;
 }
 
-export async function sendVerificationEmailToUser(user: User): Promise<void> {
-  await sendEmailVerification(user);
+export async function resendVerificationEmail(): Promise<void> {
+  if (auth.currentUser && !auth.currentUser.emailVerified) {
+    await sendEmailVerification(auth.currentUser);
+  }
 }
 
-export async function updateUserDisplayName(user: User, displayName: string): Promise<void> {
+export async function reloadCurrentUser(): Promise<User | null> {
+  if (!auth.currentUser) return null;
+  await reload(auth.currentUser);
+  return auth.currentUser;
+}
+
+export async function updateAccountDisplayName(displayName: string): Promise<User> {
+  if (!auth.currentUser) {
+    throw new Error('Sign in required to update profile.');
+  }
   const cleanName = displayName.trim().slice(0, 80);
-  if (!cleanName) return;
-  await updateProfile(user, { displayName: cleanName });
+  if (!cleanName) {
+    throw new Error('Please enter a valid name.');
+  }
+  await updateProfile(auth.currentUser, { displayName: cleanName });
+  if (auth.currentUser.emailVerified) {
+    const docRef = doc(db, 'users', auth.currentUser.uid);
+    const snap = await getDoc(docRef);
+    if (snap.exists()) {
+      await updateDoc(docRef, { displayName: cleanName, updatedAt: serverTimestamp() });
+    }
+  }
+  return auth.currentUser;
+}
+
+export async function deleteAccountAndData(): Promise<void> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Sign in required to delete account.');
+  try {
+    if (user.emailVerified) {
+      await deleteDoc(doc(db, 'users', user.uid));
+      await deleteDoc(doc(db, 'sundayLeague', user.uid));
+    }
+  } catch {
+    // Proceed to remove auth record even if optional cloud docs do not exist
+  }
+  await deleteUser(user);
 }
 
 export async function resetPasswordWithEmail(email: string): Promise<void> {
@@ -175,26 +219,14 @@ export function formatAuthError(error: unknown, providerLabel = 'Sign-in'): stri
     typeof error === 'object' && error !== null && 'code' in error
       ? String((error as { code?: unknown }).code)
       : '';
-  const host = typeof window !== 'undefined' ? window.location.hostname : '';
-  if (code) {
-    console.warn(`[Study Sathi Auth] ${providerLabel} failed with code:`, code);
-  }
   switch (code) {
     case 'auth/popup-closed-by-user':
     case 'auth/cancelled-popup-request':
       return `${providerLabel} popup was closed before completing.`;
     case 'auth/popup-blocked':
-      return 'Browser blocked the sign-in popup. Please allow popups for this site and try again.';
-    case 'auth/unauthorized-domain':
-      return `Add "${host}" under Firebase Console → Authentication → Settings → Authorized domains, then retry ${providerLabel}.`;
+      return 'Browser blocked the sign-in popup. Please allow popups and try again.';
     case 'auth/operation-not-allowed':
       return `${providerLabel} is not enabled yet in Firebase Console → Authentication → Sign-in method.`;
-    case 'auth/invalid-api-key':
-      return 'Firebase API key is invalid or restricted. Check Firebase Console → Project Settings.';
-    case 'auth/network-request-failed':
-      return 'Network error contacting Google Sign-In. Check your internet connection and try again.';
-    case 'auth/internal-error':
-      return `${providerLabel} hit a browser/domain error. Confirm "${host}" is in Firebase Authorized domains and third-party cookies/popups are allowed.`;
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found':
@@ -210,7 +242,7 @@ export function formatAuthError(error: unknown, providerLabel = 'Sign-in'): stri
     case 'auth/too-many-requests':
       return 'Too many attempts. Please wait a minute and try again.';
     default:
-      return `${providerLabel} failed${code ? ` (${code})` : ''}. You can also sign in with Email/Password or continue locally.`;
+      return `${providerLabel} could not complete right now. You can continue using the 30-day free trial locally.`;
   }
 }
 
@@ -321,108 +353,8 @@ export async function loadLeagueLeaderboard() {
       limit(20),
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => ({ id: d.id, ...d.data() })) as {
-      id: string;
-      ownerId: string;
-      displayName: string;
-      district: string;
-      gradeBand: GradeBand;
-      score: number;
-      xp: number;
-    }[];
+    return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
 }
-
-export async function loadMistakesFromCloud(userId: string) {
-  const path = `users/${userId}/mistakes`;
-  try {
-    const q = query(
-      collection(db, 'users', userId, 'mistakes'),
-      where('ownerId', '==', userId),
-      limit(50),
-    );
-    const snap = await getDocs(q);
-    return snap.docs.map((d) => {
-      const data = d.data();
-      const createdAtMs =
-        data.createdAt && typeof data.createdAt.toMillis === 'function'
-          ? data.createdAt.toMillis()
-          : Date.now();
-      return {
-        id: d.id,
-        question: String(data.question || ''),
-        correctAnswer: String(data.correctAnswer || ''),
-        explanation: String(data.explanation || ''),
-        subject: String(data.subject || 'General'),
-        nextReviewLabel: String(data.nextReviewLabel || 'Due today'),
-        mastered: Boolean(data.mastered),
-        addedAt: createdAtMs,
-      };
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, path);
-  }
-}
-
-export async function createMistakeInCloud(
-  user: User,
-  mistake: {
-    id: string;
-    question: string;
-    correctAnswer: string;
-    explanation: string;
-    subject: string;
-    nextReviewLabel: string;
-    mastered: boolean;
-  },
-) {
-  const safeId = mistake.id.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 120) || `mv-${Date.now()}`;
-  const path = `users/${user.uid}/mistakes/${safeId}`;
-  try {
-    await setDoc(doc(db, 'users', user.uid, 'mistakes', safeId), {
-      ownerId: user.uid,
-      question: mistake.question.trim().slice(0, 400),
-      correctAnswer: mistake.correctAnswer.trim().slice(0, 300),
-      explanation: (mistake.explanation || '').trim().slice(0, 400),
-      subject: (mistake.subject || 'General').trim().slice(0, 60),
-      nextReviewLabel: (mistake.nextReviewLabel || 'Due today').trim().slice(0, 40),
-      mastered: Boolean(mistake.mastered),
-      createdAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
-  }
-}
-
-export async function updateMistakeInCloud(
-  user: User,
-  mistakeId: string,
-  mastered: boolean,
-  nextReviewLabel = 'Mastered',
-) {
-  const safeId = mistakeId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 120);
-  if (!safeId) return;
-  const path = `users/${user.uid}/mistakes/${safeId}`;
-  try {
-    await updateDoc(doc(db, 'users', user.uid, 'mistakes', safeId), {
-      mastered: Boolean(mastered),
-      nextReviewLabel: nextReviewLabel.slice(0, 40),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
-  }
-}
-
-export async function deleteMistakeInCloud(user: User, mistakeId: string) {
-  const safeId = mistakeId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 120);
-  if (!safeId) return;
-  const path = `users/${user.uid}/mistakes/${safeId}`;
-  try {
-    await deleteDoc(doc(db, 'users', user.uid, 'mistakes', safeId));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
-  }
-}
-

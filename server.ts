@@ -11,172 +11,359 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 
-// Defensive HTTP security headers (iframe-friendly for preview environments)
-app.use((req, res, next) => {
+// Defensive security headers for API and SPA responses
+app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=()');
-  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
-  if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
-    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  res.setHeader(
+    'Permissions-Policy',
+    'camera=(self), microphone=(), geolocation=(), payment=(), usb=()',
+  );
+  if (process.env.NODE_ENV === 'production') {
+    res.setHeader(
+      'Strict-Transport-Security',
+      'max-age=31536000; includeSubDomains; preload',
+    );
+    res.setHeader(
+      'Content-Security-Policy',
+      [
+        "default-src 'self'",
+        "script-src 'self' 'unsafe-inline' https://apis.google.com https://www.gstatic.com",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' https://fonts.gstatic.com data:",
+        "img-src 'self' data: blob: https:",
+        "media-src 'self' data: blob:",
+        "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com",
+        "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.facebook.com",
+        "frame-ancestors 'self'",
+        "base-uri 'self'",
+        "form-action 'self'",
+      ].join('; '),
+    );
   }
   next();
 });
 
 app.use(express.json({ limit: '12mb' }));
 
+// Lightweight in-memory sliding-window rate limiter per IP
+function createIpRateLimiter(maxRequests: number, windowMs: number, message: string) {
+  const buckets = new Map<string, { count: number; resetAt: number }>();
+  return (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const ip = req.ip || 'unknown';
+    const now = Date.now();
+    const rec = buckets.get(ip);
+    if (!rec || now > rec.resetAt) {
+      buckets.set(ip, { count: 1, resetAt: now + windowMs });
+      // Periodic lazy cleanup to prevent unbounded growth
+      if (buckets.size > 5000) {
+        for (const [k, v] of buckets) {
+          if (now > v.resetAt) buckets.delete(k);
+        }
+      }
+      next();
+      return;
+    }
+    if (rec.count >= maxRequests) {
+      res.status(429).json({ error: message });
+      return;
+    }
+    rec.count += 1;
+    next();
+  };
+}
+
+app.use(
+  '/api/study',
+  createIpRateLimiter(
+    30,
+    60 * 1000,
+    'Too many AI study requests. Please wait a moment and try again.',
+  ),
+);
+
+const paymentSubmitLimiter = createIpRateLimiter(
+  10,
+  15 * 60 * 1000,
+  'Too many payment submissions from this network. Please wait 15 minutes or WhatsApp 9803800080.',
+);
+
 const PORT = Number(process.env.PORT) || 3000;
 
-// Generic in-memory sliding-window rate limiter for public API routes
-const rateBuckets = new Map<string, number[]>();
-function isRateLimited(bucketKey: string, maxRequests: number, windowMs: number): boolean {
-  const now = Date.now();
-  const prev = rateBuckets.get(bucketKey) || [];
-  const fresh = prev.filter((ts) => now - ts < windowMs);
-  if (fresh.length >= maxRequests) {
-    rateBuckets.set(bucketKey, fresh);
-    return true;
-  }
-  fresh.push(now);
-  rateBuckets.set(bucketKey, fresh);
-  if (rateBuckets.size > 5000) {
-    for (const [k, vals] of rateBuckets) {
-      if (vals.length === 0 || now - vals[vals.length - 1] > windowMs) {
-        rateBuckets.delete(k);
+// ---------------------------------------------------------------------------
+// Multi-Key Gemini Failover Pool (Round-Robin + Timeout + Circuit Breaker)
+// Never logs, prints, or returns API key values or secret fragments.
+// ---------------------------------------------------------------------------
+type FailureCategory =
+  | 'quota'
+  | 'rate_limit'
+  | 'auth'
+  | 'timeout'
+  | 'network'
+  | 'server'
+  | 'bad_request'
+  | 'unknown';
+
+interface KeySlotState {
+  cooldownUntil: number;
+  consecutiveFailures: number;
+  lastFailureReason: FailureCategory | null;
+  successCount: number;
+  failureCount: number;
+}
+
+const keySlotStates = new Map<string, KeySlotState>();
+const standardClients = new Map<string, GoogleGenAI>();
+const v1BetaClients = new Map<string, GoogleGenAI>();
+
+let roundRobinCursor = 0;
+let poolTotalRequests = 0;
+let poolTotalFailovers = 0;
+
+function splitKeyList(raw?: string): string[] {
+  if (!raw) return [];
+  return raw
+    .split(/[\s,;]+/)
+    .map((k) => k.trim())
+    .filter((k) => k.length > 0 && k !== 'MY_GEMINI_API_KEY');
+}
+
+function discoverGeminiKeys(): string[] {
+  const orderedNames = Object.keys(process.env)
+    .filter((name) => /^(GEMINI|GOOGLE)(?:_API)?_KEYS?(?:_[A-Z0-9]+)?$/i.test(name))
+    .sort((a, b) => {
+      const rank = (n: string) => {
+        const up = n.toUpperCase();
+        if (up === 'GEMINI_API_KEY') return 0;
+        if (up === 'GEMINI_API_KEYS') return 1;
+        return 2;
+      };
+      const diff = rank(a) - rank(b);
+      return diff !== 0 ? diff : a.localeCompare(b, undefined, { numeric: true });
+    });
+
+  const seen = new Set<string>();
+  const keys: string[] = [];
+  for (const name of orderedNames) {
+    for (const candidate of splitKeyList(process.env[name])) {
+      if (!seen.has(candidate)) {
+        seen.add(candidate);
+        keys.push(candidate);
       }
     }
   }
-  return false;
+  return keys;
 }
 
-function getGeminiApiKey(): string {
-  return (process.env.GEMINI_API_KEY || process.env.API_KEY || '').trim();
-}
-
-function getAiClient(): GoogleGenAI | null {
-  const apiKey = getGeminiApiKey();
-  if (!apiKey) return null;
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-  });
-}
-
-function getAudioAiClient(): GoogleGenAI | null {
-  const apiKey = getGeminiApiKey();
-  if (!apiKey) return null;
-  return new GoogleGenAI({
-    apiKey,
-    apiVersion: 'v1beta',
-    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-  });
-}
-
-function requireAiClient(res: express.Response): GoogleGenAI | null {
-  const ai = getAiClient();
-  if (!ai) {
-    res.status(503).json({
-      error: 'AI features are waiting for GEMINI_API_KEY. Add it in Settings > Secrets and restart the server.',
-    });
-    return null;
+function getSlotState(key: string): KeySlotState {
+  let state = keySlotStates.get(key);
+  if (!state) {
+    state = {
+      cooldownUntil: 0,
+      consecutiveFailures: 0,
+      lastFailureReason: null,
+      successCount: 0,
+      failureCount: 0,
+    };
+    keySlotStates.set(key, state);
   }
-  return ai;
+  return state;
+}
+
+function getClientForKey(key: string, apiVersion?: 'v1beta'): GoogleGenAI {
+  const cache = apiVersion === 'v1beta' ? v1BetaClients : standardClients;
+  let client = cache.get(key);
+  if (!client) {
+    client = new GoogleGenAI({
+      apiKey: key,
+      ...(apiVersion ? { apiVersion } : {}),
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    });
+    cache.set(key, client);
+  }
+  return client;
+}
+
+function classifyGeminiError(err: unknown): {
+  category: FailureCategory;
+  retryable: boolean;
+  cooldownMs: number;
+} {
+  const raw = err instanceof Error ? err.message : String(err);
+  const msg = raw.toLowerCase();
+
+  if (msg.includes('gemini_attempt_timeout') || msg.includes('deadline_exceeded')) {
+    return { category: 'timeout', retryable: true, cooldownMs: 30 * 1000 };
+  }
+  if (
+    msg.includes('api_key_invalid') ||
+    msg.includes('permission_denied') ||
+    msg.includes('unauthenticated') ||
+    msg.includes('401') ||
+    msg.includes('403')
+  ) {
+    return { category: 'auth', retryable: true, cooldownMs: 30 * 60 * 1000 };
+  }
+  if (msg.includes('resource_exhausted') || msg.includes('429') || msg.includes('quota')) {
+    const isHardQuota = msg.includes('quota') || msg.includes('daily') || msg.includes('limit');
+    return {
+      category: isHardQuota ? 'quota' : 'rate_limit',
+      retryable: true,
+      cooldownMs: isHardQuota ? 10 * 60 * 1000 : 60 * 1000,
+    };
+  }
+  if (
+    msg.includes('500') ||
+    msg.includes('502') ||
+    msg.includes('503') ||
+    msg.includes('504') ||
+    msg.includes('unavailable') ||
+    msg.includes('overloaded') ||
+    msg.includes('internal')
+  ) {
+    return { category: 'server', retryable: true, cooldownMs: 20 * 1000 };
+  }
+  if (
+    msg.includes('fetch failed') ||
+    msg.includes('econnreset') ||
+    msg.includes('etimedout') ||
+    msg.includes('enotfound') ||
+    msg.includes('network')
+  ) {
+    return { category: 'network', retryable: true, cooldownMs: 15 * 1000 };
+  }
+  if (msg.includes('invalid_argument') || msg.includes('400')) {
+    return { category: 'bad_request', retryable: false, cooldownMs: 0 };
+  }
+  return { category: 'unknown', retryable: true, cooldownMs: 15 * 1000 };
+}
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`GEMINI_ATTEMPT_TIMEOUT after ${timeoutMs}ms`));
+    }, timeoutMs);
+    promise
+      .then((value) => resolve(value))
+      .catch((err) => reject(err))
+      .finally(() => clearTimeout(timer));
+  });
+}
+
+async function runWithGeminiFailover<T>(
+  operation: (ai: GoogleGenAI) => Promise<T>,
+  options: { apiVersion?: 'v1beta'; timeoutMs?: number; label: string },
+): Promise<T> {
+  const keys = discoverGeminiKeys();
+  if (keys.length === 0) {
+    throw new Error('GEMINI_API_KEY is missing. Please add it in Settings > Secrets.');
+  }
+
+  poolTotalRequests += 1;
+  const now = Date.now();
+  const startIdx = roundRobinCursor % keys.length;
+  roundRobinCursor = (roundRobinCursor + 1) % keys.length;
+
+  const ordered = keys.map((_, offset) => {
+    const slotIndex = (startIdx + offset) % keys.length;
+    const key = keys[slotIndex];
+    const state = getSlotState(key);
+    return { slotIndex, key, state };
+  });
+
+  const healthy = ordered.filter((entry) => entry.state.cooldownUntil <= now);
+  const cooling = ordered
+    .filter((entry) => entry.state.cooldownUntil > now)
+    .sort((a, b) => a.state.cooldownUntil - b.state.cooldownUntil);
+
+  // Try all healthy keys in round-robin order; if all are cooling, probe the soonest-expiring key(s)
+  const attemptOrder = healthy.length > 0 ? healthy : cooling;
+  const timeoutMs = options.timeoutMs ?? (options.apiVersion === 'v1beta' ? 45_000 : 28_000);
+
+  let lastErr: unknown;
+  for (let i = 0; i < attemptOrder.length; i += 1) {
+    const { slotIndex, key, state } = attemptOrder[i];
+    try {
+      const client = getClientForKey(key, options.apiVersion);
+      const result = await withTimeout(operation(client), timeoutMs);
+      state.cooldownUntil = 0;
+      state.consecutiveFailures = 0;
+      state.lastFailureReason = null;
+      state.successCount += 1;
+      return result;
+    } catch (err) {
+      lastErr = err;
+      const classified = classifyGeminiError(err);
+      state.failureCount += 1;
+      state.consecutiveFailures += 1;
+      state.lastFailureReason = classified.category;
+
+      if (!classified.retryable) {
+        throw err;
+      }
+
+      // Exponential backoff capped at 30 minutes for repeated consecutive failures
+      const backoffMultiplier = Math.min(4, Math.max(1, state.consecutiveFailures));
+      const cooldownMs = Math.min(30 * 60 * 1000, classified.cooldownMs * backoffMultiplier);
+      state.cooldownUntil = Date.now() + cooldownMs;
+
+      const hasNext = i < attemptOrder.length - 1;
+      if (hasNext) {
+        poolTotalFailovers += 1;
+        console.warn(
+          `[AI Pool] ${options.label}: slot #${slotIndex + 1}/${keys.length} hit ${classified.category}; rotating to next key.`,
+        );
+      } else {
+        console.warn(
+          `[AI Pool] ${options.label}: all ${attemptOrder.length} candidate key(s) exhausted (last: ${classified.category}).`,
+        );
+      }
+    }
+  }
+
+  throw lastErr ?? new Error('ALL_GEMINI_KEYS_FAILED');
+}
+
+function getAiPoolTelemetry() {
+  const keys = discoverGeminiKeys();
+  const now = Date.now();
+  let healthyKeys = 0;
+  let cooldownKeys = 0;
+  for (const key of keys) {
+    const state = keySlotStates.get(key);
+    if (!state || state.cooldownUntil <= now) {
+      healthyKeys += 1;
+    } else {
+      cooldownKeys += 1;
+    }
+  }
+  return {
+    totalKeys: keys.length,
+    healthyKeys,
+    cooldownKeys,
+    totalRequests: poolTotalRequests,
+    totalFailovers: poolTotalFailovers,
+    autoFailoverEnabled: true,
+  };
 }
 
 function formatError(err: unknown): { status: number; message: string } {
   const msg = err instanceof Error ? err.message : String(err);
+  const lower = msg.toLowerCase();
   if (msg.includes('GEMINI_API_KEY is missing')) {
-    return { status: 503, message: 'AI tutor is not configured yet. Add GEMINI_API_KEY in Settings > Secrets.' };
+    return { status: 503, message: 'AI tutor is not configured yet. Please check Settings > Secrets.' };
   }
-  if (msg.includes('API_KEY_INVALID') || msg.includes('PERMISSION_DENIED') || msg.includes('403')) {
-    return { status: 403, message: 'Please check your GEMINI_API_KEY in Settings > Secrets.' };
+  if (lower.includes('api_key_invalid') || lower.includes('permission_denied') || lower.includes('403')) {
+    return { status: 403, message: 'Please check your API keys in the Settings > Secrets panel.' };
   }
-  if (msg.includes('RESOURCE_EXHAUSTED') || msg.includes('429')) {
-    return { status: 429, message: 'AI tutor quota reached for now. Please try again shortly.' };
+  if (lower.includes('resource_exhausted') || lower.includes('429') || lower.includes('quota')) {
+    return { status: 429, message: 'All configured AI keys reached quota for now. Please try again shortly.' };
+  }
+  if (lower.includes('gemini_attempt_timeout') || lower.includes('deadline_exceeded')) {
+    return { status: 504, message: 'The AI tutor took too long to reply. Please try again.' };
   }
   return { status: 500, message: 'Could not reach the AI study engine right now. Please try again.' };
 }
-
-function getRequestBaseUrl(req: express.Request): string {
-  const configured = process.env.APP_URL?.trim().replace(/\/+$/, '');
-  if (configured && /^https?:\/\/[a-zA-Z0-9.:-]+$/i.test(configured)) {
-    return configured;
-  }
-  const rawProto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim().toLowerCase();
-  const proto = rawProto === 'http' ? 'http' : 'https';
-  const rawHost = String(req.headers['x-forwarded-host'] || req.get('host') || `localhost:${PORT}`).split(',')[0].trim();
-  const host = /^[a-zA-Z0-9.-]+(:\d{1,5})?$/.test(rawHost) ? rawHost : `localhost:${PORT}`;
-  return `${proto}://${host}`;
-}
-
-// Dynamic SEO routes (robots.txt & sitemap.xml with absolute canonical URLs)
-app.get('/robots.txt', (req, res) => {
-  const baseUrl = getRequestBaseUrl(req);
-  res.type('text/plain').send(
-    [
-      'User-agent: *',
-      'Allow: /',
-      'Disallow: /api/',
-      'Disallow: /dashboard',
-      'Disallow: /login',
-      'Disallow: /signup',
-      '',
-      'User-agent: OAI-SearchBot',
-      'Allow: /',
-      '',
-      'User-agent: GPTBot',
-      'Allow: /',
-      '',
-      'User-agent: ClaudeBot',
-      'Allow: /',
-      '',
-      'User-agent: PerplexityBot',
-      'Allow: /',
-      '',
-      'User-agent: Google-Extended',
-      'Allow: /',
-      '',
-      'User-agent: Bingbot',
-      'Allow: /',
-      '',
-      `Sitemap: ${baseUrl}/sitemap.xml`,
-      '',
-    ].join('\n'),
-  );
-});
-
-app.get('/sitemap.xml', (req, res) => {
-  const baseUrl = getRequestBaseUrl(req);
-  const lastMod = new Date().toISOString().slice(0, 10);
-  const urls = [
-    { path: '/', priority: '1.0', freq: 'weekly' },
-    { path: '/about', priority: '0.8', freq: 'monthly' },
-    { path: '/faq', priority: '0.9', freq: 'monthly' },
-    { path: '/contact', priority: '0.7', freq: 'monthly' },
-    { path: '/privacy', priority: '0.5', freq: 'yearly' },
-    { path: '/terms', priority: '0.5', freq: 'yearly' },
-  ];
-  const xml = [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    ...urls.map(
-      (u) =>
-        `  <url>\n    <loc>${baseUrl}${u.path}</loc>\n    <lastmod>${lastMod}</lastmod>\n    <changefreq>${u.freq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`,
-    ),
-    '</urlset>',
-  ].join('\n');
-  res.type('application/xml').send(xml);
-});
-
-// Rate limit AI endpoints to protect quota and prevent abuse
-app.use('/api/study', (req, res, next) => {
-  const ip = req.ip || 'unknown';
-  if (isRateLimited(`study:${ip}`, 25, 60_000)) {
-    res.status(429).json({ error: 'Too many AI requests. Please wait a minute and try again.' });
-    return;
-  }
-  next();
-});
 
 function parseDataUrl(dataUrl?: string): { mime_type: string; data: string } | null {
   if (!dataUrl || typeof dataUrl !== 'string') return null;
@@ -196,15 +383,13 @@ app.post('/api/study/ask', async (req, res) => {
       imageDataUrl,
     } = req.body ?? {};
 
-    const cleanQuestion = String(question).trim().slice(0, 1500);
+    const cleanQuestion = String(question).trim();
     const parsedImage = parseDataUrl(imageDataUrl);
     if (!cleanQuestion && !parsedImage) {
       res.status(400).json({ error: 'Please type a question or attach a photo of your textbook problem.' });
       return;
     }
 
-    const ai = requireAiClient(res);
-    if (!ai) return;
     const langGuide =
       language === 'ne'
         ? 'Write explanations in clear, simple Nepali (Devanagari script) suitable for Nepali school students, keeping mathematical symbols and standard terms clear.'
@@ -230,9 +415,11 @@ Keep everything concise, friendly, age-appropriate, and directly tied to Nepal b
         ]
       : promptText;
 
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      input,
+    const interaction = await runWithGeminiFailover(
+      (ai) =>
+        ai.interactions.create({
+          model: 'gemini-helium',
+          input,
       system_instruction: systemInstruction,
       store: false,
       response_format: {
@@ -268,7 +455,9 @@ Keep everything concise, friendly, age-appropriate, and directly tied to Nepal b
           ],
         },
       },
-    });
+    }),
+      { label: 'study/ask', timeoutMs: 28_000 },
+    );
 
     const raw = interaction.output_text?.trim();
     if (!raw) {
@@ -302,8 +491,6 @@ app.post('/api/study/grade-answer', async (req, res) => {
       return;
     }
 
-    const ai = requireAiClient(res);
-    if (!ai) return;
     const numericMax = Math.max(1, Math.min(20, Number(maxMarks) || 4));
 
     const systemInstruction = `You are an experienced Nepal board examiner grading student answers strictly according to official CDC/NEB marking schemes for ${examLevel}.
@@ -322,9 +509,11 @@ Provide a realistic rubric breakdown summing cleanly to awardedMarks (between 0 
         ]
       : promptText;
 
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      input,
+    const interaction = await runWithGeminiFailover(
+      (ai) =>
+        ai.interactions.create({
+          model: 'gemini-helium',
+          input,
       system_instruction: systemInstruction,
       store: false,
       response_format: {
@@ -368,7 +557,9 @@ Provide a realistic rubric breakdown summing cleanly to awardedMarks (between 0 
           ],
         },
       },
-    });
+    }),
+      { label: 'study/grade-answer', timeoutMs: 28_000 },
+    );
 
     const raw = interaction.output_text?.trim();
     if (!raw) {
@@ -387,12 +578,11 @@ Provide a realistic rubric breakdown summing cleanly to awardedMarks (between 0 
 app.post('/api/study/generate-quiz', async (req, res) => {
   try {
     const { gradeBand = '9-10', subject = 'Science', topic = 'Force and Motion' } = req.body ?? {};
-    const ai = requireAiClient(res);
-    if (!ai) return;
-
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      input: `Create 4 crisp multiple-choice practice questions aligned with Nepal CDC/NEB curriculum for Class ${gradeBand}, Subject: ${subject}, Topic: ${topic}. Each question must have 4 short options, the zero-based correctIndex, a simple explanation mentioning why, and a brief tag indicating chapter relevance.`,
+    const interaction = await runWithGeminiFailover(
+      (ai) =>
+        ai.interactions.create({
+          model: 'gemini-helium',
+          input: `Create 4 crisp multiple-choice practice questions aligned with Nepal CDC/NEB curriculum for Class ${gradeBand}, Subject: ${subject}, Topic: ${topic}. Each question must have 4 short options, the zero-based correctIndex, a simple explanation mentioning why, and a brief tag indicating chapter relevance.`,
       system_instruction: 'You are a Nepal CDC/NEB curriculum exam setter creating accurate, engaging, clear multiple-choice practice questions with zero ambiguity.',
       store: false,
       response_format: {
@@ -420,7 +610,9 @@ app.post('/api/study/generate-quiz', async (req, res) => {
           required: ['title', 'questions'],
         },
       },
-    });
+    }),
+      { label: 'study/generate-quiz', timeoutMs: 28_000 },
+    );
 
     const raw = interaction.output_text?.trim();
     if (!raw) {
@@ -445,11 +637,11 @@ app.post('/api/study/podcast', async (req, res) => {
       generateAudio = true,
     } = req.body ?? {};
 
-    const ai = requireAiClient(res);
-    if (!ai) return;
-    const scriptInteraction = await ai.interactions.create({
-      model: 'gemini-helium',
-      input: `Create a lively, friendly 2-minute conversational mini-podcast script in natural Nepanglish (mixing simple English terms with Romanized Nepali like "bujiyo?", "dherai sajilo cha", "exam hall ma 1 mark pakka!") for Class ${gradeBand}, Subject: ${subject}, Topic: ${topic}.
+    const scriptInteraction = await runWithGeminiFailover(
+      (ai) =>
+        ai.interactions.create({
+          model: 'gemini-helium',
+          input: `Create a lively, friendly 2-minute conversational mini-podcast script in natural Nepanglish (mixing simple English terms with Romanized Nepali like "bujiyo?", "dherai sajilo cha", "exam hall ma 1 mark pakka!") for Class ${gradeBand}, Subject: ${subject}, Topic: ${topic}.
 Use exactly two alternating hosts: "Aarav Dai" (energetic older brother) and "Prakriti Didi" (sharp topper sister). Keep it to 4 to 6 short punchy dialogue turns that explain the core idea using a relatable Nepal everyday analogy and end with one board-exam tip.`,
       system_instruction: 'You produce crisp, warm, accurate Nepal CDC/NEB revision podcasts in natural Nepanglish.',
       store: false,
@@ -477,7 +669,9 @@ Use exactly two alternating hosts: "Aarav Dai" (energetic older brother) and "Pr
           required: ['title', 'durationLabel', 'summary', 'lines'],
         },
       },
-    });
+    }),
+      { label: 'study/podcast-script', timeoutMs: 28_000 },
+    );
 
     const rawScript = scriptInteraction.output_text?.trim();
     if (!rawScript) {
@@ -504,36 +698,39 @@ Use exactly two alternating hosts: "Aarav Dai" (energetic older brother) and "Pr
     }));
 
     let audioDataUrl: string | undefined;
-    const audioAi = getAudioAiClient();
-    if (generateAudio && audioAi) {
+    if (generateAudio && discoverGeminiKeys().length > 0) {
       try {
-        const ttsInteraction = await audioAi.interactions.create({
-          model: 'gemini-3.8-flash-tts',
-          input: normalizedLines.map((line) => ({
-            type: 'text' as const,
-            text: `${line.speaker}: ${line.text}`,
-            annotations: [
-              {
-                type: 'speech_metadata' as const,
-                speaker: line.speaker,
-                style:
-                  line.speaker === 'Aarav Dai'
-                    ? 'Warm, energetic young Nepali brother explaining clearly like a podcast host'
-                    : 'Smart, encouraging Nepali older sister co-hosting brightly',
+        const ttsInteraction = await runWithGeminiFailover(
+          (audioAi) =>
+            audioAi.interactions.create({
+              model: 'gemini-3.8-flash-tts',
+              input: normalizedLines.map((line) => ({
+                type: 'text' as const,
+                text: `${line.speaker}: ${line.text}`,
+                annotations: [
+                  {
+                    type: 'speech_metadata' as const,
+                    speaker: line.speaker,
+                    style:
+                      line.speaker === 'Aarav Dai'
+                        ? 'Warm, energetic young Nepali brother explaining clearly like a podcast host'
+                        : 'Smart, encouraging Nepali older sister co-hosting brightly',
+                  },
+                ],
+              })),
+              response_format: { type: 'audio' },
+              generation_config: {
+                speech_config: {
+                  speakers: [
+                    { speaker: 'Aarav Dai', voice: 'Puck' },
+                    { speaker: 'Prakriti Didi', voice: 'Kore' },
+                  ],
+                },
               },
-            ],
-          })),
-          response_format: { type: 'audio' },
-          generation_config: {
-            speech_config: {
-              speakers: [
-                { speaker: 'Aarav Dai', voice: 'Puck' },
-                { speaker: 'Prakriti Didi', voice: 'Kore' },
-              ],
-            },
-          },
-          store: false,
-        });
+              store: false,
+            }),
+          { apiVersion: 'v1beta', timeoutMs: 45_000, label: 'study/podcast-tts' },
+        );
 
         const audioOut = ttsInteraction.output_audio;
         if (audioOut?.data) {
@@ -570,11 +767,11 @@ app.post('/api/study/exam-plan', async (req, res) => {
       dailyMinutes = 90,
     } = req.body ?? {};
 
-    const ai = requireAiClient(res);
-    if (!ai) return;
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      input: `Create a realistic 4-week (30-day) exam revision roadmap for a Nepal Class ${gradeBand} student preparing for ${examName}. Weak focus area: ${weakArea}. Available daily study time: ${dailyMinutes} minutes/day. Give concise, high-impact weekly tasks tied to CDC/NEB textbooks, handwritten practice, and Sunday mock sprints.`,
+    const interaction = await runWithGeminiFailover(
+      (ai) =>
+        ai.interactions.create({
+          model: 'gemini-helium',
+          input: `Create a realistic 4-week (30-day) exam revision roadmap for a Nepal Class ${gradeBand} student preparing for ${examName}. Weak focus area: ${weakArea}. Available daily study time: ${dailyMinutes} minutes/day. Give concise, high-impact weekly tasks tied to CDC/NEB textbooks, handwritten practice, and Sunday mock sprints.`,
       system_instruction: 'You are a calm, practical Nepal board exam coach creating achievable 30-day study plans that reassure both students and parents.',
       store: false,
       response_format: {
@@ -602,7 +799,9 @@ app.post('/api/study/exam-plan', async (req, res) => {
           required: ['examName', 'summary', 'weeks'],
         },
       },
-    });
+    }),
+      { label: 'study/exam-plan', timeoutMs: 28_000 },
+    );
 
     const raw = interaction.output_text?.trim();
     if (!raw) {
@@ -642,9 +841,18 @@ interface UserEntitlement {
   updated_at: string;
 }
 
+interface AuditLogEntry {
+  id: string;
+  action: 'admin_setup' | 'admin_login' | 'payment_approved' | 'payment_rejected';
+  target: string;
+  note: string;
+  created_at: string;
+}
+
 interface PaymentsStore {
   payment_submissions: PaymentSubmission[];
   users: Record<string, UserEntitlement>;
+  audit_logs: AuditLogEntry[];
 }
 
 interface AdminAuthRecord {
@@ -671,12 +879,26 @@ function readPaymentsStore(): PaymentsStore {
       return {
         payment_submissions: Array.isArray(parsed.payment_submissions) ? parsed.payment_submissions : [],
         users: parsed.users && typeof parsed.users === 'object' ? parsed.users : {},
+        audit_logs: Array.isArray(parsed.audit_logs) ? parsed.audit_logs : [],
       };
     }
   } catch (err) {
     console.error('Could not read payments store:', err);
   }
-  return { payment_submissions: [], users: {} };
+  return { payment_submissions: [], users: {}, audit_logs: [] };
+}
+
+function appendAuditLog(store: PaymentsStore, action: AuditLogEntry['action'], target: string, note: string) {
+  store.audit_logs.unshift({
+    id: crypto.randomUUID(),
+    action,
+    target: target.slice(0, 120),
+    note: note.slice(0, 200),
+    created_at: new Date().toISOString(),
+  });
+  if (store.audit_logs.length > 500) {
+    store.audit_logs = store.audit_logs.slice(0, 500);
+  }
 }
 
 function writePaymentsStore(store: PaymentsStore) {
@@ -768,6 +990,28 @@ const ALLOWED_SCREENSHOT_MIMES: Record<string, string> = {
 
 const MAX_SCREENSHOT_BYTES = 4 * 1024 * 1024;
 
+function hasValidImageSignature(buffer: Buffer, ext: string): boolean {
+  if (buffer.length < 12) return false;
+  if (ext === 'jpg') {
+    return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+  if (ext === 'png') {
+    return (
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47
+    );
+  }
+  if (ext === 'webp') {
+    return (
+      buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+    );
+  }
+  return false;
+}
+
 function saveScreenshotSafely(id: string, dataUrl?: string): { filename: string; mime: string } | null {
   if (!dataUrl || typeof dataUrl !== 'string') return null;
   const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/);
@@ -778,6 +1022,7 @@ function saveScreenshotSafely(id: string, dataUrl?: string): { filename: string;
 
   const buffer = Buffer.from(match[2], 'base64');
   if (!buffer.length || buffer.length > MAX_SCREENSHOT_BYTES) return null;
+  if (!hasValidImageSignature(buffer, ext)) return null;
 
   ensureStorageDirs();
   const filename = `${id}.${ext}`;
@@ -788,12 +1033,14 @@ function saveScreenshotSafely(id: string, dataUrl?: string): { filename: string;
   return { filename, mime: rawMime === 'image/jpg' ? 'image/jpeg' : rawMime };
 }
 
+const DEFAULT_ALERT_EMAIL = 'riyazchalise2@gmail.com';
+
 async function sendEmailPaymentAlert(submission: PaymentSubmission) {
-  const recipient = process.env.ALERT_EMAIL?.trim() || '';
+  const recipient = (process.env.ALERT_EMAIL || DEFAULT_ALERT_EMAIL).trim();
   const resendKey = process.env.RESEND_API_KEY?.trim();
   const fromEmail = process.env.EMAIL_FROM?.trim() || 'Study Sathi <onboarding@resend.dev>';
 
-  if (!resendKey || !recipient) return;
+  if (!resendKey) return;
 
   const subject = `New Study Sathi eSewa Payment: Rs ${submission.amount_npr.toLocaleString()} (${submission.transaction_code})`;
   const textBody = [
@@ -822,7 +1069,6 @@ async function sendEmailPaymentAlert(submission: PaymentSubmission) {
         subject,
         text: textBody,
       }),
-      signal: AbortSignal.timeout(8000),
     });
     if (!resp.ok) {
       console.warn('Resend alert returned non-2xx:', resp.status);
@@ -833,13 +1079,8 @@ async function sendEmailPaymentAlert(submission: PaymentSubmission) {
 }
 
 // Public: Submit manual eSewa QR payment proof
-app.post('/api/payments/submit', async (req, res) => {
+app.post('/api/payments/submit', paymentSubmitLimiter, async (req, res) => {
   try {
-    const ip = req.ip || 'unknown';
-    if (isRateLimited(`payment:${ip}`, 10, 15 * 60_000)) {
-      res.status(429).json({ error: 'Too many payment submissions. Please try again in 15 minutes.' });
-      return;
-    }
     const {
       user_email = '',
       plan_name = '',
@@ -925,11 +1166,6 @@ app.post('/api/payments/submit', async (req, res) => {
 
 // Public: Check Pro unlock status for an email (no PII/list leak)
 app.get('/api/payments/status', (req, res) => {
-  const ip = req.ip || 'unknown';
-  if (isRateLimited(`paystatus:${ip}`, 30, 60_000)) {
-    res.status(429).json({ error: 'Too many status checks. Please wait a minute.' });
-    return;
-  }
   const cleanEmail = String(req.query.email || '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
     res.json({ isPro: false, proPlan: null, pendingCount: 0, latestStatus: null });
@@ -958,11 +1194,6 @@ app.get('/api/admin/config', (_req, res) => {
 
 // One-time Admin password claim (only works when ADMIN_PASSWORD env is unset and none claimed yet)
 app.post('/api/admin/setup', (req, res) => {
-  const ip = req.ip || 'unknown';
-  if (!checkRateLimit(ip)) {
-    res.status(429).json({ error: 'Too many attempts. Please wait 15 minutes.' });
-    return;
-  }
   const envConfigured = Boolean(process.env.ADMIN_PASSWORD?.trim());
   if (envConfigured || readAdminAuthRecord()) {
     res.status(409).json({ error: 'Admin password is already configured. Please sign in.' });
@@ -977,9 +1208,13 @@ app.post('/api/admin/setup', (req, res) => {
   const hashed = hashAdminPassword(password);
   ensureStorageDirs();
   const record: AdminAuthRecord = { ...hashed, created_at: new Date().toISOString() };
-  const tmpAuth = `${ADMIN_AUTH_FILE}.${crypto.randomBytes(6).toString('hex')}.tmp`;
-  fs.writeFileSync(tmpAuth, JSON.stringify(record, null, 2), 'utf8');
-  fs.renameSync(tmpAuth, ADMIN_AUTH_FILE);
+  const tmpFile = `${ADMIN_AUTH_FILE}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+  fs.writeFileSync(tmpFile, JSON.stringify(record, null, 2), 'utf8');
+  fs.renameSync(tmpFile, ADMIN_AUTH_FILE);
+
+  const store = readPaymentsStore();
+  appendAuditLog(store, 'admin_setup', 'admin', 'First-time admin password created.');
+  writePaymentsStore(store);
 
   const token = issueAdminToken();
   res.status(201).json({ token });
@@ -1016,6 +1251,9 @@ app.post('/api/admin/login', (req, res) => {
   }
 
   loginAttempts.delete(ip);
+  const store = readPaymentsStore();
+  appendAuditLog(store, 'admin_login', 'admin', 'Admin unlocked verification panel.');
+  writePaymentsStore(store);
   const token = issueAdminToken();
   res.json({ token });
 });
@@ -1126,6 +1364,12 @@ app.post('/api/admin/payments/:id/approve', requireAdminAuth, (req, res) => {
     updated_at: now,
   };
 
+  appendAuditLog(
+    store,
+    'payment_approved',
+    `${sub.transaction_code} (${sub.user_email})`,
+    `Approved ${sub.plan_name} (Rs ${sub.amount_npr}).`,
+  );
   writePaymentsStore(store);
   res.json({ ok: true, payment: sub, is_pro: true });
 });
@@ -1147,94 +1391,41 @@ app.post('/api/admin/payments/:id/reject', requireAdminAuth, (req, res) => {
   sub.reviewed_at = new Date().toISOString();
   sub.review_note = String(req.body?.note || 'Transaction code could not be verified in eSewa.').slice(0, 200);
 
+  appendAuditLog(
+    store,
+    'payment_rejected',
+    `${sub.transaction_code} (${sub.user_email})`,
+    sub.review_note,
+  );
   writePaymentsStore(store);
   res.json({ ok: true, payment: sub });
 });
 
-// Public: Contact & Support message submission (rate-limited, validated, stored server-side)
-const CONTACT_FILE = path.join(DATA_DIR, 'contact_messages.json');
-app.post('/api/contact', (req, res) => {
-  const ip = req.ip || 'unknown';
-  if (isRateLimited(`contact:${ip}`, 5, 15 * 60_000)) {
-    res.status(429).json({ error: 'Too many messages sent. Please wait 15 minutes and try again.' });
-    return;
-  }
-
-  const name = String(req.body?.name || '').trim().slice(0, 80);
-  const email = String(req.body?.email || '').trim().toLowerCase().slice(0, 160);
-  const subject = String(req.body?.subject || 'General Inquiry').trim().slice(0, 120);
-  const message = String(req.body?.message || '').trim().slice(0, 2000);
-
-  if (name.length < 2) {
-    res.status(400).json({ error: 'Please enter your name (at least 2 characters).' });
-    return;
-  }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    res.status(400).json({ error: 'Please enter a valid email address.' });
-    return;
-  }
-  if (message.length < 10) {
-    res.status(400).json({ error: 'Please write a message of at least 10 characters.' });
-    return;
-  }
-
-  try {
-    ensureStorageDirs();
-    let list: { id: string; name: string; email: string; subject: string; message: string; created_at: string }[] = [];
-    if (fs.existsSync(CONTACT_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(CONTACT_FILE, 'utf8'));
-      if (Array.isArray(parsed)) list = parsed;
-    }
-    const entry = {
-      id: crypto.randomUUID(),
-      name,
-      email,
-      subject,
-      message,
-      created_at: new Date().toISOString(),
-    };
-    list.unshift(entry);
-    const tmpContact = `${CONTACT_FILE}.${crypto.randomBytes(6).toString('hex')}.tmp`;
-    fs.writeFileSync(tmpContact, JSON.stringify(list.slice(0, 500), null, 2), 'utf8');
-    fs.renameSync(tmpContact, CONTACT_FILE);
-    res.status(201).json({ ok: true, id: entry.id });
-  } catch (err) {
-    console.error('Error in /api/contact:', err);
-    res.status(500).json({ error: 'Could not save your message right now. Please try again.' });
-  }
+// Admin: Read recent administrative audit log entries (never includes passwords/secrets)
+app.get('/api/admin/audit', requireAdminAuth, (_req, res) => {
+  const store = readPaymentsStore();
+  res.json({ logs: store.audit_logs.slice(0, 100) });
 });
 
-// 6. Live API health readiness check (never exposes keys or secrets)
+// 6. Live API health readiness check (never exposes keys)
 app.get('/api/health', (_req, res) => {
+  const aiPool = getAiPoolTelemetry();
   res.json({
     ok: true,
-    aiConfigured: Boolean(getGeminiApiKey()),
+    aiConfigured: aiPool.totalKeys > 0,
+    aiPool,
     paymentsConfigured: true,
-    emailAlertsConfigured: Boolean(process.env.RESEND_API_KEY?.trim() && process.env.ALERT_EMAIL?.trim()),
+    emailAlertsConfigured: Boolean(process.env.RESEND_API_KEY?.trim()),
+    alertEmail: process.env.ALERT_EMAIL?.trim() || DEFAULT_ALERT_EMAIL,
     routes: [
       { path: '/api/study/ask', model: 'gemini-helium', role: 'Hint-First Homework Helper' },
       { path: '/api/study/grade-answer', model: 'gemini-helium', role: 'Handwritten Answer Sheet Checker' },
       { path: '/api/study/generate-quiz', model: 'gemini-helium', role: 'Custom Chapter Mock Generator' },
       { path: '/api/study/podcast', model: 'gemini-3.8-flash-tts', role: 'Nepanglish 2-Host Audio Podcast' },
       { path: '/api/study/exam-plan', model: 'gemini-helium', role: '30-Day BS Exam Crash Planner' },
-      { path: '/api/contact', model: 'local-store', role: 'Contact & Support Submissions' },
     ],
     checkedAt: new Date().toISOString(),
   });
-});
-
-// Safe error handler (prevents raw stack traces or malformed-JSON HTML pages)
-app.use((err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
-  if (err && typeof err === 'object' && 'type' in err && (err as { type?: string }).type === 'entity.parse.failed') {
-    res.status(400).json({ error: 'Invalid JSON request body.' });
-    return;
-  }
-  if (res.headersSent) {
-    next(err);
-    return;
-  }
-  console.error('Unhandled server error:', err instanceof Error ? err.message : err);
-  res.status(500).json({ error: 'An unexpected server error occurred.' });
 });
 
 async function startServer() {

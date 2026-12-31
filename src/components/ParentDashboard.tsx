@@ -155,13 +155,13 @@ Renew with eSewa / Khalti inside Study Sathi.`;
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
           <div>
             <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-[#4B5563] dark:text-slate-400 mb-2">
-              <span>Parent Command Center</span>
+              <span>Parent Command Center · Sample Report Preview</span>
               <span aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1.5 font-semibold text-[#059669] dark:text-[#10B981]">
                 <span className="w-2 h-2 rounded-full bg-[#10B981]" />
                 {livePulse?.active
                   ? `Live Now: Studying ${livePulse.subject} (${livePulse.minsElapsed} min)`
-                  : `Active: ${child.activeSubject} (${child.activeMinutes} mins)`}
+                  : `Session XP earned: ${currentXp.toLocaleString()} XP`}
               </span>
             </div>
             <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-[#111827] dark:text-white [text-wrap:balance]">

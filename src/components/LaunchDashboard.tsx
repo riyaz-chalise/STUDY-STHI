@@ -276,6 +276,14 @@ export function LaunchDashboard({
   const [healthData, setHealthData] = useState<{
     ok: boolean;
     aiConfigured: boolean;
+    aiPool?: {
+      totalKeys: number;
+      healthyKeys: number;
+      cooldownKeys: number;
+      totalRequests: number;
+      totalFailovers: number;
+      autoFailoverEnabled: boolean;
+    };
     routes: HealthRoute[];
   } | null>(null);
 
@@ -356,8 +364,10 @@ export function LaunchDashboard({
             <div className="mt-1 font-display text-2xl font-bold tabular-nums text-[#2563EB] dark:text-[#FBBF24]">
               {healthData ? `${healthData.routes.length} Live` : '5 Configured'}
             </div>
-            <div className="text-[11px] text-[#4B5563] dark:text-slate-300">
-              {healthData?.aiConfigured ? 'Gemini key active on server' : 'Add key in Settings > Secrets'}
+            <div className="text-[11px] text-[#4B5563] dark:text-slate-300 tabular-nums">
+              {healthData?.aiConfigured
+                ? `${healthData.aiPool?.healthyKeys ?? 1}/${healthData.aiPool?.totalKeys ?? 1} key${(healthData.aiPool?.totalKeys ?? 1) === 1 ? '' : 's'} ready · Auto-failover`
+                : 'Add key in Settings > Secrets'}
             </div>
           </div>
           <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-4">
@@ -620,9 +630,21 @@ export function LaunchDashboard({
               </table>
             </div>
 
-            <div className="pt-2 flex items-center gap-2 text-[11px] text-slate-400">
-              <ShieldCheck className="w-4 h-4 text-[#10B981] shrink-0" />
-              All Gemini calls run securely server-side through Express with structured JSON outputs.
+            <div className="pt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+              <span className="inline-flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-[#10B981] shrink-0" />
+                {healthData?.aiPool
+                  ? `Auto-failover pool: ${healthData.aiPool.healthyKeys}/${healthData.aiPool.totalKeys} healthy · ${healthData.aiPool.cooldownKeys} cooling · ${healthData.aiPool.totalFailovers} rotations`
+                  : 'All Gemini calls run securely server-side with automatic multi-key failover.'}
+              </span>
+              <a
+                href="https://wa.me/9779803800080?text=Hi%20Study%20Sathi%20Support"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[#10B981] hover:underline whitespace-nowrap"
+              >
+                Support: WhatsApp 9803800080
+              </a>
             </div>
           </div>
 

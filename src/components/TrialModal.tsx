@@ -74,7 +74,7 @@ export function TrialModal({
             <p className="text-xs font-medium text-[#059669] dark:text-[#10B981]">
               {selectedPlan.isFree
                 ? '30-Day Free Start · Nothing Required Today'
-                : 'Reserve Plan · eSewa / Khalti / ConnectIPS Coming Soon'}
+                : 'Manual eSewa QR Live Now · Khalti / ConnectIPS Soon'}
             </p>
             <h3
               id="trial-modal-title"
@@ -151,7 +151,7 @@ export function TrialModal({
 
                 <div>
                   <div className="text-xs font-semibold text-[#374151] dark:text-slate-200 mb-2">
-                    Preferred Payment Method (Live billing coming soon)
+                    Preferred Payment Method (eSewa QR live now)
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     {(

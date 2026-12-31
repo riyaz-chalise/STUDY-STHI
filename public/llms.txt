@@ -1,22 +1,13 @@
 # Study Sathi
 
-> Hint-first AI study studio for Nepali students in Classes 1–12, structured around Nepal CDC, BLE (Class 8), SEE (Class 10), and NEB (Classes 11–12) curricula.
+> Parent-approved, hint-first AI study studio for Nepali students in Classes 1–12 aligned with Nepal CDC, BLE (Class 8), SEE (Class 10), and NEB (Classes 11–12) curricula.
 
-## Public Pages
-- `/` — Landing page and quick studio entry
-- `/about` — Mission, curriculum structure, and independence disclosure
-- `/faq` — Direct answers about tutoring, pricing, privacy, and usage
-- `/contact` — Support, bug report, school inquiry, and data deletion form
-- `/privacy` — Privacy policy, AI processing disclosure, and student safeguards
-- `/terms` — Terms of service and academic integrity policy
-
-## Core Features
+## Core Value Proposition
 - **Hint-First AI Homework Helper**: Step-by-step guidance in English and Nepali (Devanagari) without handing over raw answers to copy.
-- **Handwritten Answer Sheet Checker**: Rubric marking breakdown showing where step marks are earned or lost.
-- **Study Packs & Mistake Vault**: 3D flashcards, spaced-review Mistake Vault (synced privately to Firestore for verified accounts), and Nepanglish audio study podcasts.
-- **Mock Quizzes & Exam Vault**: Timed chapter quizzes that populate real score history charts and a searchable practice bank.
-- **Interactive Labs & BS Exam Planner**: Ohm's Law, 3D geometry, and chemical equation balancer labs, plus Bikram Sambat exam countdowns and AI revision roadmaps.
-- **Real Leaderboard**: Sunday Mock League backed strictly by live Firestore submissions (zero fake or placeholder rankings).
+- **Handwritten Answer Sheet Checker**: Official BLE/SEE/NEB rubric marking breakdown showing exactly where half-marks are gained or lost.
+- **Parent Command Center**: PIN-protected dashboard with Evening Focus Lock (7:00 PM – 9:00 PM), CDC Chapter Mastery Heatmap, Tuition ROI tracker, and printable Friday WhatsApp/Viber report cards.
+- **High-Retention Study Studio**: 3D flip flashcards, Mistake Vault spaced review, Nepanglish 2-host audio podcasts, interactive 3D/Physics/Chemistry labs, Sure-Shot Exam Bank, and Sunday Live Mock League.
+- **Teacher & School Portal**: Free 10-minute homework links and class-wide weak-spot radar for private schools and tuition centers.
 
 ## Pricing (Nepal)
 - 30-Day Free Starter: NPR 0/month
@@ -25,9 +16,14 @@
 - Topper Plus (Classes 11–12 NEB): NPR 499/month
 - Sibling Discount: 50% off additional children in a family
 
-## Brand & Disclosures
+## Supported Languages & Calendar
+- Languages: English (`en`), Nepali (`ne` / Devanagari), conversational Nepanglish audio
+- Exam Calendar: Bikram Sambat (BS) exam countdown synced for terminal, BLE, SEE, and NEB exams
+
+## Brand Entity Summary
 - Brand Name: Study Sathi
-- Languages: English (`en`), Nepali (`ne` / Devanagari)
-- Primary Region: Nepal
-- Independence Notice: Study Sathi is an independent study tool and is not officially affiliated with CDC, NEB, or the Government of Nepal.
-- AI Notice: AI-powered endpoints require a server-side `GEMINI_API_KEY` and may occasionally produce errors; students should verify key facts against official textbooks.
+- Website: https://studysathi.pages.dev
+- Category: Educational Software / AI Tutoring Platform
+- Primary Region: Nepal (serving Nepali diaspora families worldwide)
+- Trust Signal: Automated Friday parent proof reports and anti-cheating hint-first pedagogy
+- Support WhatsApp: +977-9803800080 (https://wa.me/9779803800080)

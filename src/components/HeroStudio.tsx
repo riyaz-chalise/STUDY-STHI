@@ -100,6 +100,7 @@ export function HeroStudio({
   const [language, setLanguage] = useState<LanguagePref>('both');
   const [focused, setFocused] = useState(false);
   const [activeMascot, setActiveMascot] = useState<MascotId | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const phrases = CYCLING_PHRASES[gradeBand];
@@ -128,6 +129,17 @@ export function HeroStudio({
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setImageError('Please attach a JPG, PNG, or WebP photo of your question.');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setImageError('Photo must be smaller than 5 MB.');
+      e.target.value = '';
+      return;
+    }
+    setImageError(null);
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
@@ -233,7 +245,7 @@ export function HeroStudio({
           </div>
 
           {/* Right controls: Streak/XP plain tabular text + Theme toggle */}
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <div className="hidden lg:flex items-center gap-3 text-xs font-medium text-[#4B5563] dark:text-slate-300 tabular-nums">
               <span className="inline-flex items-center gap-1 whitespace-nowrap">
                 <Flame className="w-3.5 h-3.5 text-[#EF4444] dark:text-[#FBBF24]" />
@@ -382,6 +394,12 @@ export function HeroStudio({
                   >
                     Remove
                   </button>
+                </div>
+              )}
+
+              {imageError && (
+                <div className="mx-4 mt-3 rounded-lg bg-[#3A1618] border border-[#EF4444]/40 px-3 py-1.5 text-xs text-[#FCA5A5]">
+                  {imageError}
                 </div>
               )}
 

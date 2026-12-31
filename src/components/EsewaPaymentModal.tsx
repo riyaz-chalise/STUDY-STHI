@@ -319,6 +319,17 @@ export function EsewaPaymentModal({
                 <p className="text-[11px] text-center text-[#6B7280] dark:text-slate-400 pt-0.5">
                   We check every payment in eSewa by hand, usually within a few hours.
                 </p>
+                <p className="text-[11px] text-center text-[#6B7280] dark:text-slate-400">
+                  Need help?{' '}
+                  <a
+                    href="https://wa.me/9779803800080?text=Hi%20Study%20Sathi%2C%20I%20need%20help%20with%20my%20eSewa%20payment."
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-[#059669] dark:text-[#10B981] hover:underline"
+                  >
+                    WhatsApp 9803800080
+                  </a>
+                </p>
               </form>
             </div>
           )}

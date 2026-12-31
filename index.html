@@ -6,7 +6,7 @@
     <title>Study Sathi — AI Study Studio for Nepal (Classes 1–12)</title>
     <meta
       name="description"
-      content="CDC, BLE, SEE &amp; NEB aligned AI study studio for Nepali students in Classes 1–12. Hint-first tutoring, answer rubric checking, mock quizzes, Mistake Vault &amp; Focus Lock."
+      content="CDC, BLE, SEE &amp; NEB aligned AI tutoring for Nepali students. Hint-first homework help, rubric answer grading, Focus Lock &amp; Friday WhatsApp reports."
     />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
     <meta name="author" content="Study Sathi" />
@@ -17,65 +17,45 @@
     <meta name="apple-mobile-web-app-title" content="Study Sathi" />
 
     <!-- Icons -->
-    <link rel="icon" type="image/jpeg" href="/assets/aistudio/image_d9e9b9da_bef9b36c.jpg" />
-    <link rel="apple-touch-icon" href="/assets/aistudio/image_d9e9b9da_bef9b36c.jpg" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
-    <!-- Dynamic Canonical & International Signals (set from active host at runtime) -->
-    <script>
-      (function () {
-        var url = window.location.origin + window.location.pathname;
-        var head = document.head;
-        [
-          ['canonical', '', url],
-          ['alternate', 'en', url],
-          ['alternate', 'ne', url],
-          ['alternate', 'x-default', url],
-        ].forEach(function (cfg) {
-          var link = document.createElement('link');
-          link.rel = cfg[0];
-          if (cfg[1]) link.hreflang = cfg[1];
-          link.href = cfg[2];
-          head.appendChild(link);
-        });
-        var ogUrl = document.createElement('meta');
-        ogUrl.setAttribute('property', 'og:url');
-        ogUrl.content = url;
-        head.appendChild(ogUrl);
-        var ogImg = document.createElement('meta');
-        ogImg.setAttribute('property', 'og:image');
-        ogImg.content = window.location.origin + '/pwa-512x512.png';
-        head.appendChild(ogImg);
-        var twImg = document.createElement('meta');
-        twImg.setAttribute('name', 'twitter:image');
-        twImg.content = window.location.origin + '/pwa-512x512.png';
-        head.appendChild(twImg);
-      })();
-    </script>
+    <!-- Canonical & International Signals (Crawlable by search & social scrapers) -->
+    <link rel="canonical" href="https://studysathi.pages.dev/" />
+    <link rel="alternate" hreflang="en" href="https://studysathi.pages.dev/" />
+    <link rel="alternate" hreflang="ne" href="https://studysathi.pages.dev/" />
+    <link rel="alternate" hreflang="x-default" href="https://studysathi.pages.dev/" />
 
     <!-- OpenGraph Social Cards -->
     <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://studysathi.pages.dev/" />
     <meta property="og:site_name" content="Study Sathi" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:locale:alternate" content="ne_NP" />
     <meta property="og:title" content="Study Sathi — AI Study Studio for Nepal (Classes 1–12)" />
     <meta
       property="og:description"
-      content="Hint-first bilingual AI tutoring aligned with Nepal CDC, BLE, SEE &amp; NEB curricula—with answer rubric checking, mock quizzes, Mistake Vault, and Focus Lock."
+      content="Parent-approved, hint-first AI tutoring aligned with Nepal CDC, BLE, SEE &amp; NEB exams—complete with Focus Lock and Friday WhatsApp proof reports."
     />
+    <meta property="og:image" content="https://studysathi.pages.dev/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="675" />
+    <meta property="og:image:alt" content="Study Sathi — AI Study Studio for Nepal (Classes 1–12)" />
 
     <!-- Twitter / X Social Cards -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Study Sathi — AI Study Studio for Nepal (Classes 1–12)" />
     <meta
       name="twitter:description"
-      content="Hint-first AI homework help, rubric answer checking, timed mock quizzes, Mistake Vault &amp; Focus Lock for Nepali students."
+      content="Hint-first AI homework help, board-rubric photo grading, Focus Lock &amp; Friday WhatsApp progress reports for Nepali families."
     />
+    <meta name="twitter:image" content="https://studysathi.pages.dev/og-image.jpg" />
 
     <!-- Fonts (Core Web Vitals preconnect) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
 
@@ -86,32 +66,54 @@
         "@graph": [
           {
             "@type": "Organization",
-            "@id": "#organization",
+            "@id": "https://studysathi.pages.dev/#organization",
             "name": "Study Sathi",
+            "url": "https://studysathi.pages.dev/",
+            "logo": "https://studysathi.pages.dev/pwa-512x512.png",
             "description": "Parent-approved, hint-first AI study studio for Nepali students in Classes 1 to 12 aligned with Nepal CDC, BLE, SEE, and NEB curricula.",
             "areaServed": {
               "@type": "Country",
               "name": "Nepal"
             },
-            "knowsLanguage": ["en", "ne"]
-          },
-          {
-            "@type": "WebSite",
-            "@id": "#website",
-            "name": "Study Sathi",
-            "inLanguage": ["en", "ne"],
-            "publisher": {
-              "@id": "#organization"
+            "knowsLanguage": ["en", "ne"],
+            "contactPoint": {
+              "@type": "ContactPoint",
+              "telephone": "+977-9803800080",
+              "contactType": "customer support",
+              "availableLanguage": ["en", "ne"]
             }
           },
           {
+            "@type": "WebSite",
+            "@id": "https://studysathi.pages.dev/#website",
+            "url": "https://studysathi.pages.dev/",
+            "name": "Study Sathi",
+            "inLanguage": ["en", "ne"],
+            "publisher": {
+              "@id": "https://studysathi.pages.dev/#organization"
+            }
+          },
+          {
+            "@type": "BreadcrumbList",
+            "@id": "https://studysathi.pages.dev/#breadcrumb",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Home",
+                "item": "https://studysathi.pages.dev/"
+              }
+            ]
+          },
+          {
             "@type": "WebApplication",
-            "@id": "#webapp",
+            "@id": "https://studysathi.pages.dev/#webapp",
+            "url": "https://studysathi.pages.dev/",
             "name": "Study Sathi",
             "applicationCategory": "EducationalApplication",
             "operatingSystem": "All",
             "inLanguage": ["en", "ne"],
-            "description": "Hint-first AI homework helper, handwritten board-exam answer sheet checker, interactive science and math explorers, Nepanglish audio podcasts, Mistake Vault, and Focus Lock schedule for Classes 1–12 in Nepal.",
+            "description": "Hint-first AI homework helper, handwritten board-exam answer sheet checker, interactive 3D science/math labs, Nepanglish audio podcasts, and parent Focus Lock command center for Classes 1–12 in Nepal.",
             "audience": {
               "@type": "EducationalAudience",
               "educationalRole": ["student", "parent", "teacher"]
@@ -172,10 +174,10 @@
               },
               {
                 "@type": "Question",
-                "name": "How does Study Sathi help students stay focused?",
+                "name": "How can parents track if their child is studying?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Study Sathi includes a configurable evening focus schedule (with a 4-digit parent PIN setting), an interactive focus sprint timer, and ad-free study tools designed for calm revision."
+                  "text": "Parents use a PIN-protected command center with live Study Pulse, Evening Focus Lock (7:00 PM – 9:00 PM), a Green/Yellow/Red chapter mastery heatmap, and printable Friday WhatsApp and Viber progress report cards."
                 }
               }
             ]

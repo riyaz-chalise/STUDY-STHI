@@ -69,7 +69,10 @@ export function AdminPanelModal({ open, onClose, onPaymentsChanged }: AdminPanel
   const [actionId, setActionId] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewTitle, setPreviewTitle] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<'payments' | 'pro'>('payments');
+  const [activeTab, setActiveTab] = useState<'payments' | 'pro' | 'audit'>('payments');
+  const [auditLogs, setAuditLogs] = useState<
+    { id: string; action: string; target: string; note: string; created_at: string }[]
+  >([]);
   const [panelError, setPanelError] = useState<string | null>(null);
 
   // Cleanup blob URL when preview closes
@@ -116,6 +119,13 @@ export function AdminPanelModal({ open, onClose, onPaymentsChanged }: AdminPanel
       setCounts(data.counts);
       setPayments(data.payments);
       setProUsers(data.proUsers || []);
+      const auditResp = await fetch('/api/admin/audit', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (auditResp.ok) {
+        const auditData = await auditResp.json();
+        setAuditLogs(Array.isArray(auditData.logs) ? auditData.logs : []);
+      }
     } catch {
       setPanelError('Network error loading payment queue.');
     } finally {
@@ -370,6 +380,17 @@ export function AdminPanelModal({ open, onClose, onPaymentsChanged }: AdminPanel
                 >
                   Unlocked Pro Users ({counts.proUsersCount})
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('audit')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                    activeTab === 'audit'
+                      ? 'bg-[#111827] dark:bg-[#FBBF24] text-white dark:text-[#0B1021]'
+                      : 'bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/15 text-[#4B5563] dark:text-slate-300'
+                  }`}
+                >
+                  Audit Log ({auditLogs.length})
+                </button>
               </div>
 
               <button
@@ -502,6 +523,45 @@ export function AdminPanelModal({ open, onClose, onPaymentsChanged }: AdminPanel
                   )}
                 </div>
               </>
+            ) : activeTab === 'audit' ? (
+              <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 overflow-hidden">
+                {auditLogs.length === 0 ? (
+                  <div className="p-10 text-center text-xs text-[#6B7280] dark:text-slate-400">
+                    No admin audit events recorded yet.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-100 dark:border-white/10 text-[#6B7280] dark:text-slate-400">
+                          <th className="py-3 px-4 font-medium">Action</th>
+                          <th className="py-3 px-4 font-medium">Target</th>
+                          <th className="py-3 px-4 font-medium">Note</th>
+                          <th className="py-3 px-4 font-medium">Time</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                        {auditLogs.map((entry) => (
+                          <tr key={entry.id}>
+                            <td className="py-2.5 px-4 font-mono font-semibold text-[#2563EB] dark:text-[#FBBF24] whitespace-nowrap">
+                              {entry.action}
+                            </td>
+                            <td className="py-2.5 px-4 font-mono text-[#111827] dark:text-white whitespace-nowrap">
+                              {entry.target}
+                            </td>
+                            <td className="py-2.5 px-4 text-[#374151] dark:text-slate-300">
+                              {entry.note}
+                            </td>
+                            <td className="py-2.5 px-4 text-[#6B7280] dark:text-slate-400 font-mono whitespace-nowrap">
+                              {new Date(entry.created_at).toLocaleString()}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
             ) : (
               /* Unlocked Pro Accounts List */
               <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 overflow-hidden">

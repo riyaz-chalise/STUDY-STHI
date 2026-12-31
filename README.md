@@ -1,99 +1,60 @@
 # Study Sathi
 
-Hint-first bilingual AI study studio for Nepali students (Classes 1–12), aligned with Nepal CDC, BLE (Class 8), SEE (Class 10), and NEB (Classes 11–12) curricula.
+Parent-approved, hint-first AI study studio for Nepali students in Classes 1–12 aligned with Nepal CDC, BLE, SEE, and NEB curricula.
 
-> **Zero Fake Data Policy:** Dashboards start at `0` with clear empty states. Progress, quizzes, Mistake Vault entries, and leaderboard entries are generated solely from real user actions. Study Sathi is an independent educational tool and is not officially affiliated with CDC, NEB, or the Government of Nepal.
+- **Official Production URL:** `https://studysathi.pages.dev`
+- **Support WhatsApp:** `+977-9803800080` (`https://wa.me/9779803800080`)
+- **Alert Email:** `riyazchalise2@gmail.com`
 
 ## Tech Stack
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, Framer Motion, Lucide Icons, `vite-plugin-pwa`
+- **Backend API:** Express (`server.ts`) with `@google/genai` multi-key failover pool, manual eSewa QR payment verification, Resend email alerts, and password-protected admin panel with audit logs
+- **Database & Auth:** Firebase Authentication (Google, Facebook, Email/Password with verification) & Cloud Firestore (`firestore.rules`)
+- **Cloudflare Pages Blueprint:** `public/_headers`, `public/_redirects`, `cloudflare/schema.sql`
 
-- **Frontend:** React 19, TypeScript, Vite 8, Tailwind CSS v4, Framer Motion, Lucide Icons, `vite-plugin-pwa`
-- **Backend:** Express 4 (`server.ts`, runs with `tsx` in dev), `@google/genai` (server-side proxy only)
-- **Auth & Cloud Database:** Firebase Authentication (**Google** + **Email/Password** only) and Cloud Firestore (`firebase-blueprint.json` + `firestore.rules`)
-- **Local Billing/Support Store:** Atomic JSON file persistence in `data/` (`payments.json`, `uploads/`, `admin-auth.json`, `contact_messages.json`)
-
-## Local Installation
-
+## Local Development
 ```bash
-# Install dependencies (Bun recommended to match bun.lock; npm also works)
-bun install
-
-# Type-check
-bun run lint
-
-# Build production frontend bundle
-bun run build
-
-# Start development server (Express + Vite middleware on port 3000)
-bun run dev
+npm install
+npm run dev       # Starts Express + Vite middleware on http://localhost:3000
+npm run lint      # Runs tsc --noEmit
+npm run build     # Builds production SPA + PWA into dist/
 ```
 
-## Environment Variables
+## Environment Variables (`Settings → Secrets` / `.env`)
+See `.env.example` for full list (never commit secrets):
+- `GEMINI_API_KEY`: Primary Gemini API key.
+- `GEMINI_API_KEYS` (optional): Comma/whitespace-separated backup keys for automatic round-robin failover. Numbered vars (`GEMINI_API_KEY_2`, `GEMINI_API_KEY_3`, ...) are also auto-discovered.
+- `ADMIN_PASSWORD`: Password protecting `/api/admin/*`. When unset on first boot, the Admin Panel offers a one-time setup form hashed via `scrypt`.
+- `ALERT_EMAIL`: Email receiving manual eSewa payment notifications (defaults to `riyazchalise2@gmail.com`).
+- `EMAIL_FROM`: Verified sender address for Resend.
+- `RESEND_API_KEY`: Optional Resend API key for instant payment alert emails. (Brevo is intentionally excluded.)
 
-Copy `.env.example` to `.env` (or configure in **Settings > Secrets** on your host). Never commit secret values or prefix server secrets with `VITE_`.
+## API Endpoints
+- `GET /api/health` — Zero-secret readiness check + Gemini failover pool counts.
+- `POST /api/study/ask` — Hint-first multimodal homework helper.
+- `POST /api/study/grade-answer` — Rubric-based handwritten answer checker.
+- `POST /api/study/generate-quiz` — CDC/NEB chapter MCQ generator.
+- `POST /api/study/podcast` — Nepanglish 2-host script + TTS podcast.
+- `POST /api/study/exam-plan` — 30-day Bikram Sambat exam study plan.
+- `POST /api/payments/submit` — Manual eSewa QR proof submission (unique transaction code enforced, magic-byte image validation, rate-limited).
+- `GET /api/payments/status?email=...` — Pro unlock & pending count check (no PII list leakage).
+- `GET /api/admin/config`, `POST /api/admin/setup`, `POST /api/admin/login`, `POST /api/admin/logout` — Scrypt-hashed admin auth with rate limiting and in-memory random Bearer tokens.
+- `GET /api/admin/payments`, `GET /api/admin/payments/:id/screenshot`, `POST /api/admin/payments/:id/approve`, `POST /api/admin/payments/:id/reject`, `GET /api/admin/audit` — Protected payment queue, screenshot preview, Pro unlock, and audit log.
 
-| Variable | Required | Purpose |
-| :--- | :--- | :--- |
-| `GEMINI_API_KEY` | For AI routes | Server-side Gemini API key for tutoring, answer grading, quiz generation, podcast TTS, and exam planner. When missing, AI routes return HTTP `503` cleanly. |
-| `ADMIN_PASSWORD` | Recommended | Overrides one-time first-run admin setup passcode for manual eSewa payment review. |
-| `RESEND_API_KEY` | Optional (free tier) | Sends email alerts to `ALERT_EMAIL` when new manual eSewa proofs arrive. |
-| `ALERT_EMAIL` | Optional | Recipient email address for payment alert notifications. |
-| `EMAIL_FROM` | Optional | Verified sender address for Resend alerts (defaults to `Study Sathi <onboarding@resend.dev>`). |
-| `APP_URL` | Optional | Explicit public origin (e.g. `https://yourdomain.com`) used for dynamic `/robots.txt` and `/sitemap.xml`. |
-| `PORT` | Optional | Server port (defaults to `3000`). |
+## Firestore Security Rules
+Rules live in `firestore.rules` and match `firebase-blueprint.json`:
+- Global default-deny fallback.
+- `/users/{userId}` and `/users/{userId}/mistakes/{mistakeId}` require authenticated owner UID and verified email (`isVerified()`) for writes.
+- `/sundayLeague/{entryId}` prevents PII leakage and requires owner UID on writes.
 
-## API Reference
+## Cloudflare Pages Deployment (`https://studysathi.pages.dev`)
+1. Connect the repository to Cloudflare Pages.
+2. Build command: `npm run build`
+3. Build output directory: `dist`
+4. Static security headers and SPA routing are served automatically from `public/_headers` and `public/_redirects`.
+5. **Note on Backend Routes:** Cloudflare Pages serves the static SPA/PWA only. Deploy `server.ts` on a Node host (e.g., Cloud Run / Render / Railway) or port the payment endpoints to Cloudflare Workers + D1 (`cloudflare/schema.sql`) + R2 so `/api/*` works on the custom domain.
 
-All routes are served under the Express backend on the same origin.
-
-| Method | Endpoint | Auth | Rate Limit | Description |
-| :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/api/health` | Public | — | Server readiness check (`aiConfigured`, `paymentsConfigured`, `emailAlertsConfigured`). Never leaks secrets. |
-| `POST` | `/api/study/ask` | Public | 25/min/IP | Hint-first bilingual homework helper (`503` if `GEMINI_API_KEY` missing). |
-| `POST` | `/api/study/grade-answer` | Public | 25/min/IP | Handwritten/typed rubric answer checker. |
-| `POST` | `/api/study/generate-quiz` | Public | 25/min/IP | Custom chapter mock quiz generator. |
-| `POST` | `/api/study/podcast` | Public | 25/min/IP | Nepanglish 2-host audio revision podcast (`gemini-3.8-flash-tts`). |
-| `POST` | `/api/study/exam-plan` | Public | 25/min/IP | 30-day BS exam study planner. |
-| `POST` | `/api/contact` | Public | 5/15m/IP | Validated contact & data-deletion request submission. |
-| `POST` | `/api/payments/submit` | Public | 10/15m/IP | Submit manual eSewa QR payment proof (duplicate txn code rejected `409`, JPG/PNG/WebP <= 4 MB). |
-| `GET` | `/api/payments/status` | Public | 30/min/IP | Check Pro status by email without leaking other users' records. |
-| `GET` | `/api/admin/config` | Public | — | Returns `{ envConfigured, claimed }` (no secrets). |
-| `POST` | `/api/admin/setup` | One-time | 10/15m/IP | Claim initial admin password (disabled once claimed or `ADMIN_PASSWORD` is set). |
-| `POST` | `/api/admin/login` | Public | 10/15m/IP | Issues in-memory Bearer token (`scrypt` + `timingSafeEqual`). |
-| `POST` | `/api/admin/logout` | Public | — | Revokes Bearer session token. |
-| `GET` | `/api/admin/payments` | Admin Bearer | — | Lists payment submissions, summary counts, and Pro users. |
-| `GET` | `/api/admin/payments/:id/screenshot` | Admin Bearer | — | Streams receipt image safely inside `data/uploads/`. |
-| `POST` | `/api/admin/payments/:id/approve` | Admin Bearer | — | Approves UUID submission and unlocks Pro. |
-| `POST` | `/api/admin/payments/:id/reject` | Admin Bearer | — | Rejects UUID submission with optional note. |
-| `GET` | `/robots.txt` | Public | — | Dynamic crawler directives + absolute `Sitemap:` URL. |
-| `GET` | `/sitemap.xml` | Public | — | Dynamic XML sitemap for `/`, `/about`, `/faq`, `/contact`, `/privacy`, `/terms`. |
-
-## Database Schema & Security
-
-See `firebase-blueprint.json` and `firestore.rules`:
-- **`/users/{userId}`** — Private profile, XP, streak, grade band, focus schedule, reward goal. Strict owner-only reads/writes; verified email required for cloud writes; `list` disabled to prevent scraping.
-- **`/users/{userId}/mistakes/{mistakeId}`** — Private spaced-repetition Mistake Vault subcollection bound to parent UID.
-- **`/sundayLeague/{entryId}`** — Non-PII public leaderboard (`displayName`, `district`, `gradeBand`, `score`, `xp`, `updatedAt`). Emails and payment fields are never stored here.
-
-## Backup, Data Export & Maintenance
-
-- **User-Side Export (Free):** Inside **Dashboard → Settings → Export My Data (JSON)** students/parents can download a full copy of their local study profile, quiz history, Mistake Vault, and activity log anytime.
-- **Server File Backup:** Periodically back up the `data/` directory (`payments.json`, `uploads/`, `contact_messages.json`, `admin-auth.json`) outside the container if running on persistent storage.
-- **Firestore Rules Audit:** Review and test `firestore.rules` in the Firebase Console Rules Playground before broad public launch.
-- **Dependency Audits:** Run `bun audit --prod` periodically before releases.
-
-## Deployment Checklist & Free-Tier Estimates
-
-1. Add `GEMINI_API_KEY` (and `ADMIN_PASSWORD`, `RESEND_API_KEY`, `ALERT_EMAIL`, `APP_URL`) in your host's Secrets manager.
-2. In **Firebase Console → Authentication → Settings → Authorized domains**, add your dev/preview/production hostnames so Google Sign-In works without `auth/unauthorized-domain`.
-3. Confirm **Google** and **Email/Password** are enabled under Sign-in methods.
-4. Build with `npm run build` / `bun run build`. Run production with `NODE_ENV=production npx tsx server.ts` (note: `package.json` `"start"` currently invokes `node server.ts`; use `tsx server.ts` unless Node's native TypeScript execution is explicitly verified in your target runtime).
-5. Submit `/sitemap.xml` to Google Search Console and Bing Webmaster Tools.
-
-### Approximate Free-Tier Limits (Zero Paid Services Required to Start)
-
-| Service | Free-Tier Reference | Notes |
-| :--- | :--- | :--- |
-| Firebase Auth & Firestore (Spark) | 50k reads / 20k writes (Standard) or Enterprise free daily tier | Monitor quota in Firebase Console; cloud writes debounce every 2s. |
-| Gemini API | Subject to Google AI Studio free-tier RPM/RPD caps | Backend enforces `25 req/min/IP` rate limiting to protect quota. |
-| Resend Email Alerts | Free tier monthly email quota | Optional; payment proofs are always saved locally even if alerts fail. |
-| Local JSON (`data/`) | Free, zero DB cost | Works on single-instance hosting; migrate to Firestore/SQL before scaling to multiple horizontal replicas. |
+## Security Notes
+- Never expose Gemini keys, `ADMIN_PASSWORD`, or `RESEND_API_KEY` in frontend code or `VITE_*` vars.
+- Review `firestore.rules` and enable desired Auth providers (Google, Facebook, Email) in Firebase Console before broad public launch.
+- Run `bun audit` regularly; current moderate/low advisories exist only inside dev-time `vite-plugin-pwa > workbox-build > glob/minimatch` transitive build dependencies.
