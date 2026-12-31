@@ -515,14 +515,14 @@ export function LaunchDashboard({
             <h3 className="font-display text-lg sm:text-xl font-bold text-[#111827] dark:text-white">
               {cloudUser
                 ? `Connected: ${cloudUser.displayName || cloudUser.email || 'Study Sathi Family'}`
-                : 'Sign in with Google, Facebook, or Email to sync across phones'}
+                : 'Sign in with Google or Email to sync across phones'}
             </h3>
             <p className="text-xs text-[#4B5563] dark:text-slate-300 max-w-2xl">
               {cloudMessage
                 ? cloudMessage
                 : cloudUser
                   ? `XP, streaks, coins, Focus Lock schedule, parent PIN, and reward goal save automatically to Firestore${lastSyncedLabel ? ` (${lastSyncedLabel})` : ''}.`
-                  : '30-day free trial works immediately with nothing required. Sign in anytime with Google, Facebook, or Email to back up progress privately in Cloud Firestore.'}
+                  : '30-day free trial works immediately with nothing required. Sign in anytime with Google or Email to back up progress privately in Cloud Firestore.'}
             </p>
           </div>
 

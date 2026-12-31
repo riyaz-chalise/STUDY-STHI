@@ -48,7 +48,7 @@ const BRAND_ITEMS: BrandChecklistItem[] = [
     category: 'strategy',
     title: 'Brand Naming',
     status: 'Locked',
-    spec: '“Study Sathi” blends global clarity (“Study”) with trusted Nepali reassurance (“Sathi” = right, correct, approved). Easy to pronounce across English, Nepali, and diaspora households.',
+    spec: '“Study Sathi” blends global clarity (“Study”) with trusted Nepali warmth (“Sathi” = friend and companion). Easy to pronounce across English, Nepali, and diaspora households.',
     proof: 'Sub-tags: Sathi Pass · Board Pro · Topper Plus.',
   },
   {
@@ -263,19 +263,40 @@ export function BrandFoundationBook() {
 
       {/* Live Brand Assets Strip: Logo Lockup, Typography & Color Tokens */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        {/* Logo Lockup Specimen */}
-        <div className="lg:col-span-4 rounded-3xl border border-slate-200 dark:border-white/10 overflow-hidden grid grid-rows-2">
-          <div className="bg-[#F8F9FA] text-[#111827] p-5 flex flex-col justify-between">
-            <div className="text-[11px] font-mono text-[#6B7280]">Day Mode Lockup</div>
-            <div className="font-display text-2xl font-extrabold tracking-[-0.04em]">
-              Study Sathi
+        {/* Official Logo Lockup Specimens */}
+        <div className="lg:col-span-4 rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#131A33] p-4 flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between text-[11px] font-mono text-[#6B7280] dark:text-slate-400">
+            <span>Official Logo Suite</span>
+            <span className="text-[#059669] dark:text-[#10B981] font-semibold">3 Assets</span>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <div className="rounded-2xl bg-[#F8F9FA] border border-slate-200 p-1.5 flex flex-col items-center gap-1">
+              <img
+                src="/assets/aistudio/image_5b3e3bce_9112a767.jpg"
+                alt="Study Sathi vector logo"
+                className="w-full aspect-square object-cover rounded-xl"
+              />
+              <span className="text-[10px] font-medium text-[#4B5563]">Primary</span>
+            </div>
+            <div className="rounded-2xl bg-[#F8F9FA] border border-slate-200 p-1.5 flex flex-col items-center gap-1">
+              <img
+                src="/assets/aistudio/image_d9e9b9da_bef9b36c.jpg"
+                alt="Study Sathi app patch icon"
+                className="w-full aspect-square object-cover rounded-xl"
+              />
+              <span className="text-[10px] font-medium text-[#4B5563]">App Icon</span>
+            </div>
+            <div className="rounded-2xl bg-[#F8F9FA] border border-slate-200 p-1.5 flex flex-col items-center gap-1">
+              <img
+                src="/assets/aistudio/image_ceea99f8_6fc657c2.jpg"
+                alt="Study Sathi felt mascot lockup"
+                className="w-full aspect-square object-cover rounded-xl"
+              />
+              <span className="text-[10px] font-medium text-[#4B5563]">Felt 3D</span>
             </div>
           </div>
-          <div className="bg-[#0B1021] text-white p-5 flex flex-col justify-between border-t border-white/10">
-            <div className="text-[11px] font-mono text-slate-400">Night Owl Lockup</div>
-            <div className="font-display text-2xl font-extrabold tracking-[-0.04em]">
-              Study <span className="text-[#FBBF24]">Sahi</span>
-            </div>
+          <div className="text-[11px] text-[#4B5563] dark:text-slate-300 leading-snug">
+            Used across Navbar, favicon, Auth Studio, Dashboard &amp; footer.
           </div>
         </div>
 

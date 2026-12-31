@@ -10,17 +10,9 @@ interface TeacherAssignment {
   totalStudents: number;
 }
 
-const INITIAL_ASSIGNMENTS: TeacherAssignment[] = [
-  { id: 'ta-1', title: 'SEE Trigonometry Identities (Q1–Q4)', grade: 'Class 10 A', minutes: 10, completedBy: 26, totalStudents: 32 },
-  { id: 'ta-2', title: 'BLE Algebra Factorization Check', grade: 'Class 8 B', minutes: 10, completedBy: 19, totalStudents: 28 },
-];
+const INITIAL_ASSIGNMENTS: TeacherAssignment[] = [];
 
-const CLASS_WEAK_SPOTS = [
-  { chapter: 'Trigonometric Proofs', avg: 58, status: 'Needs Class Review' },
-  { chapter: 'Circle Theorems', avg: 63, status: 'Needs Class Review' },
-  { chapter: 'Compound Interest', avg: 84, status: 'On Track' },
-  { chapter: 'Sets & Venn Diagrams', avg: 89, status: 'Mastered' },
-];
+const CLASS_WEAK_SPOTS: { chapter: string; avg: number; status: string }[] = [];
 
 interface TeacherPortalModalProps {
   open: boolean;
@@ -45,7 +37,7 @@ export function TeacherPortalModal({ open, onClose }: TeacherPortalModalProps) {
         grade,
         minutes: 10,
         completedBy: 0,
-        totalStudents: 32,
+        totalStudents: 0,
       },
       ...prev,
     ]);
@@ -54,8 +46,9 @@ export function TeacherPortalModal({ open, onClose }: TeacherPortalModalProps) {
 
   const handleCopyLink = async (a: TeacherAssignment) => {
     try {
+      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://studysathi.np';
       await navigator.clipboard.writeText(
-        `https://studysahi.np/hw/${a.id}?g=${encodeURIComponent(a.grade)}&t=${encodeURIComponent(a.title)}`,
+        `${origin}/?hw=${encodeURIComponent(a.id)}&g=${encodeURIComponent(a.grade)}&t=${encodeURIComponent(a.title)}`,
       );
       setCopiedId(a.id);
       setTimeout(() => setCopiedId(null), 1800);
@@ -86,7 +79,7 @@ export function TeacherPortalModal({ open, onClose }: TeacherPortalModalProps) {
                 School &amp; Tuition Partner Portal
               </h3>
               <p className="text-xs text-[#6B7280] dark:text-slate-400">
-                Assign 10-minute homework links and inspect class-wide weak chapters.
+                Create 10-minute homework share links for your classes.
               </p>
             </div>
           </div>
@@ -130,64 +123,76 @@ export function TeacherPortalModal({ open, onClose }: TeacherPortalModalProps) {
         {/* Active assignments */}
         <div className="space-y-2.5">
           <div className="text-xs font-semibold text-[#374151] dark:text-slate-200">
-            Active Homework Links
+            Active Homework Links ({assignments.length})
           </div>
-          {assignments.map((a) => (
-            <div
-              key={a.id}
-              className="rounded-2xl bg-[#F8F9FA] dark:bg-[#0B1021] border border-slate-200 dark:border-white/10 p-3.5 flex flex-wrap items-center justify-between gap-3"
-            >
-              <div>
-                <div className="text-sm font-semibold text-[#111827] dark:text-white">{a.title}</div>
-                <div className="text-xs text-[#6B7280] dark:text-slate-400 flex items-center gap-2 mt-0.5 tabular-nums">
-                  <span>{a.grade}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="inline-flex items-center gap-1">
-                    <Users className="w-3 h-3" /> {a.completedBy}/{a.totalStudents} submitted
-                  </span>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => void handleCopyLink(a)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#131A33] text-xs font-semibold text-[#111827] dark:text-white cursor-pointer"
-              >
-                {copiedId === a.id ? <Check className="w-3.5 h-3.5 text-[#059669]" /> : <Copy className="w-3.5 h-3.5" />}
-                {copiedId === a.id ? 'Copied' : 'Copy Link'}
-              </button>
+          {assignments.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 dark:border-white/15 py-7 px-4 text-center text-xs text-[#6B7280] dark:text-slate-400">
+              No homework links created yet. Use the form above to generate a link for your class.
             </div>
-          ))}
+          ) : (
+            assignments.map((a) => (
+              <div
+                key={a.id}
+                className="rounded-2xl bg-[#F8F9FA] dark:bg-[#0B1021] border border-slate-200 dark:border-white/10 p-3.5 flex flex-wrap items-center justify-between gap-3"
+              >
+                <div>
+                  <div className="text-sm font-semibold text-[#111827] dark:text-white">{a.title}</div>
+                  <div className="text-xs text-[#6B7280] dark:text-slate-400 flex items-center gap-2 mt-0.5 tabular-nums">
+                    <span>{a.grade}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1">
+                      <Users className="w-3 h-3" /> {a.completedBy} submitted
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyLink(a)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#131A33] text-xs font-semibold text-[#111827] dark:text-white cursor-pointer"
+                >
+                  {copiedId === a.id ? <Check className="w-3.5 h-3.5 text-[#059669]" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedId === a.id ? 'Copied' : 'Copy Link'}
+                </button>
+              </div>
+            ))
+          )}
         </div>
 
         {/* Class-wide Weak Spot Summary */}
         <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-white/10">
           <div className="text-xs font-semibold text-[#374151] dark:text-slate-200">
-            Class 10 A — Weak Spot Radar (32 Students)
+            Class Weak Spot Summary
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {CLASS_WEAK_SPOTS.map((spot) => (
-              <div
-                key={spot.chapter}
-                className="rounded-xl p-3 border border-slate-200 dark:border-white/10 flex items-center justify-between text-xs"
-              >
-                <div>
-                  <div className="font-semibold text-[#111827] dark:text-white">{spot.chapter}</div>
-                  <div
-                    className={`text-[11px] font-medium ${
-                      spot.avg < 70
-                        ? 'text-[#B91C1C] dark:text-red-300'
-                        : 'text-[#059669] dark:text-[#10B981]'
-                    }`}
-                  >
-                    {spot.status}
+          {CLASS_WEAK_SPOTS.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 dark:border-white/15 py-6 px-4 text-center text-xs text-[#6B7280] dark:text-slate-400">
+              No student submissions recorded yet. Weak chapter averages appear automatically once students complete assigned quizzes.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {CLASS_WEAK_SPOTS.map((spot) => (
+                <div
+                  key={spot.chapter}
+                  className="rounded-xl p-3 border border-slate-200 dark:border-white/10 flex items-center justify-between text-xs"
+                >
+                  <div>
+                    <div className="font-semibold text-[#111827] dark:text-white">{spot.chapter}</div>
+                    <div
+                      className={`text-[11px] font-medium ${
+                        spot.avg < 70
+                          ? 'text-[#B91C1C] dark:text-red-300'
+                          : 'text-[#059669] dark:text-[#10B981]'
+                      }`}
+                    >
+                      {spot.status}
+                    </div>
                   </div>
+                  <span className="font-mono font-bold tabular-nums text-[#111827] dark:text-white">
+                    {spot.avg}%
+                  </span>
                 </div>
-                <span className="font-mono font-bold tabular-nums text-[#111827] dark:text-white">
-                  {spot.avg}%
-                </span>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

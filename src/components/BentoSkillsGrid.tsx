@@ -72,13 +72,13 @@ function CardPreview({ card }: { card: BentoSkillCard }) {
   return (
     <div className="rounded-xl bg-white/95 text-[#111827] p-3.5 text-left space-y-2 shadow-sm">
       <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#059669]">
-        <MessageSquare className="w-3.5 h-3.5" /> Friday 5:00 PM · WhatsApp
+        <MessageSquare className="w-3.5 h-3.5" /> Example Parent Summary
       </div>
       <p className="text-xs leading-relaxed text-slate-700">
-        Aarav studied <span className="font-semibold tabular-nums">8.5 hrs</span> this week. Scored <span className="font-semibold tabular-nums">62%</span> in Class 8 Algebra — needs practice on Factorization.
+        Track real quizzes, Mistake Vault reviews, and evening focus sessions inside your dashboard.
       </p>
       <div className="flex items-center gap-1 text-[11px] text-[#059669] font-medium">
-        <CheckCircle2 className="w-3 h-3" /> Sent automatically to parent
+        <CheckCircle2 className="w-3 h-3" /> Real activity only · Starts at 0
       </div>
     </div>
   );
@@ -104,7 +104,7 @@ export function BentoSkillsGrid({ onSelectCard }: BentoSkillsGridProps) {
           </h2>
         </div>
         <p className="text-sm text-[#4B5563] dark:text-slate-300 max-w-sm">
-          Every tool works directly inside the app — from hint-first textbook coaching to Friday WhatsApp proof.
+          Every tool works directly inside the app — from hint-first textbook coaching to real quiz and mistake tracking.
         </p>
       </div>
 

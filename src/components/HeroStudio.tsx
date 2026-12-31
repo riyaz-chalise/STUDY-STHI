@@ -42,6 +42,8 @@ interface HeroStudioProps {
   onOpenReportPreview: () => void;
   onOpenFocusTimer?: () => void;
   onOpenAuth?: () => void;
+  onStart?: () => void;
+  startLabel?: string;
   accountLabel?: string | null;
 }
 
@@ -87,6 +89,8 @@ export function HeroStudio({
   onOpenReportPreview,
   onOpenFocusTimer,
   onOpenAuth,
+  onStart,
+  startLabel = 'Start Studying Free',
   accountLabel,
 }: HeroStudioProps) {
   const [wordIndex, setWordIndex] = useState(0);
@@ -323,6 +327,31 @@ export function HeroStudio({
           <p className="mt-5 max-w-2xl mx-auto text-base sm:text-lg leading-relaxed text-[#4B5563] dark:text-slate-300">
             {vibeMode === 'parent' ? bandMeta.parentValue : bandMeta.studentHook}
           </p>
+
+          {(onStart || onOpenAuth) && (
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              {onStart && (
+                <button
+                  type="button"
+                  onClick={onStart}
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] dark:bg-[#FBBF24] dark:hover:bg-[#F59E0B] text-white dark:text-[#0B1021] text-sm font-bold shadow-md transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  {startLabel}
+                  <ArrowUp className="w-4 h-4 rotate-45" />
+                </button>
+              )}
+              {onOpenAuth && (
+                <button
+                  type="button"
+                  onClick={onOpenAuth}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-slate-200 dark:border-white/15 bg-white/95 dark:bg-[#131A33] text-[#111827] dark:text-white hover:border-[#2563EB] dark:hover:border-[#FBBF24] text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <UserCircle2 className="w-4 h-4 text-[#2563EB] dark:text-[#FBBF24]" />
+                  {accountLabel ? 'Open Dashboard' : 'Log In / Sign Up'}
+                </button>
+              )}
+            </div>
+          )}
 
           {/* HolyMolly-style Dark Interactive AI Prompt Bar */}
           <form
