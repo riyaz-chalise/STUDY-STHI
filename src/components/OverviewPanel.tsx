@@ -11,6 +11,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { GradeBand, MistakeItem } from '../types/study';
+import { Button, PageHeader } from './ui/DesignSystem';
 
 export interface ActivityEvent {
   id: string;
@@ -92,36 +93,28 @@ export function OverviewPanel({
 
   return (
     <div className="space-y-6">
-      {/* Header row */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#111827] dark:text-white">
-            Welcome back, {userName}
-          </h1>
-          <p className="text-sm text-[#6B7280] dark:text-slate-400 mt-1">
-            Class {gradeBand} workspace · {isSignedIn ? 'Synced to your account' : 'Local browser workspace'}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenFocusTimer}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#131A33] text-xs font-semibold text-[#111827] dark:text-white hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer whitespace-nowrap"
-          >
-            <Clock className="w-3.5 h-3.5" />
-            Focus Timer
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigateTab('tutor')}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] dark:bg-[#FBBF24] dark:hover:bg-[#F59E0B] text-white dark:text-[#0B1021] text-xs font-semibold cursor-pointer whitespace-nowrap"
-          >
-            <Lightbulb className="w-3.5 h-3.5" />
-            Ask AI Tutor
-          </button>
-        </div>
-      </div>
+      {/* Unified Page Header */}
+      <PageHeader
+        eyebrow={`Class ${gradeBand} workspace`}
+        title={`Welcome back, ${userName}`}
+        description={
+          isSignedIn
+            ? 'Your progress, exam scores, and tasks are synced to your account.'
+            : 'Working in local browser storage.'
+        }
+        actions={
+          <>
+            <Button variant="secondary" size="sm" onClick={onOpenFocusTimer}>
+              <Clock className="w-3.5 h-3.5" />
+              Focus Timer
+            </Button>
+            <Button variant="primary" size="sm" onClick={() => onNavigateTab('tutor')}>
+              <Lightbulb className="w-3.5 h-3.5" />
+              Ask AI Tutor
+            </Button>
+          </>
+        }
+      />
 
       {/* Real Action Banners */}
       {isSignedIn && !emailVerified && (

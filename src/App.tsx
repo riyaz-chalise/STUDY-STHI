@@ -37,6 +37,17 @@ import {
 import { ParentPortalPage } from './components/ParentPortalPage';
 import { TeacherPortalPage } from './components/TeacherPortalPage';
 import { AdminDashboardPage } from './components/AdminDashboardPage';
+import { NotesLibraryPage } from './components/NotesLibraryPage';
+import { CurriculumPage } from './components/CurriculumPage';
+import { VoiceTutorPage } from './components/VoiceTutorPage';
+import { CommunityPage } from './components/CommunityPage';
+import { ReferralsPage } from './components/ReferralsPage';
+import {
+  clearPendingReferralCode,
+  getPendingReferralCode,
+  savePendingReferralCode,
+  trackEvent,
+} from './lib/analytics';
 import { applyRouteSeo } from './lib/seo';
 import {
   auth,
@@ -142,6 +153,44 @@ function isAuthPath(path: string): path is AuthRoutePath {
   return AUTH_PATHS.includes(path as AuthRoutePath);
 }
 
+function ReferralLandingView({ code, onNavigate }: { code: string; onNavigate: (path: string) => void }) {
+  useEffect(() => {
+    savePendingReferralCode(code);
+    void fetch('/api/referrals/track-click', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+    }).catch(() => {});
+    trackEvent('referral_click', code);
+  }, [code]);
+
+  return (
+    <div className="min-h-screen bg-[var(--ss-canvas)] text-[var(--ss-ink)] flex items-center justify-center p-6">
+      <div className="w-full max-w-md rounded-[var(--ss-radius-panel)] bg-[var(--ss-surface)] border border-[var(--ss-border)] p-8 text-center space-y-4">
+        <div className="text-xs font-mono font-semibold text-[var(--ss-accent)]">INVITE CODE · {code}</div>
+        <h1 className="text-2xl font-bold tracking-tight">You’re invited to Study Sathi</h1>
+        <p className="text-sm text-[var(--ss-ink-secondary)]">
+          Your referral code has been saved automatically. Create your free account to unlock hint-first AI tutoring, chapter notes, and exam prep.
+        </p>
+        <button
+          type="button"
+          onClick={() => onNavigate('/signup')}
+          className="w-full h-11 rounded-[var(--ss-radius-control)] bg-[var(--ss-accent)] text-[var(--ss-accent-fg)] text-sm font-semibold cursor-pointer hover:opacity-95"
+        >
+          Create Free Account
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate('/')}
+          className="w-full text-xs text-[var(--ss-ink-muted)] hover:underline cursor-pointer"
+        >
+          Explore Study Sathi first
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function isStudentAppPath(path: string): path is StudentAppPath {
   return STUDENT_APP_PATHS.includes(path as StudentAppPath);
 }
@@ -216,7 +265,8 @@ export default function App() {
 
   useEffect(() => {
     applyRouteSeo(routePath);
-  }, [routePath]);
+    trackEvent('page_view', routePath, cloudUser?.uid);
+  }, [routePath, cloudUser?.uid]);
 
   const [theme, setTheme] = useState<ThemeMode>(() => {
     try {
@@ -710,6 +760,25 @@ export default function App() {
         setRoleResolvedUid(user.uid);
       }
 
+      const pendingRef = getPendingReferralCode();
+      if (pendingRef) {
+        void fetch('/api/referrals/claim', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            code: pendingRef,
+            referredUid: user.uid,
+            referredEmail: user.email || '',
+            emailVerified: Boolean(user.emailVerified),
+          }),
+        })
+          .then((r) => {
+            if (r.ok || r.status === 409) clearPendingReferralCode();
+          })
+          .catch(() => {});
+      }
+      trackEvent(explicitRole ? 'signup' : 'login', resolvedRole, user.uid);
+
       const nextTarget =
         typeof window !== 'undefined' ? getSafeNextPath(window.location.search) : null;
       navigate(nextTarget || getDashboardPathForRole(resolvedRole));
@@ -750,6 +819,13 @@ export default function App() {
   };
 
   const handleEarnXp = (amount: number, topic?: string) => {
+    if (cloudUser?.uid) {
+      void fetch('/api/referrals/activate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ referredUid: cloudUser.uid }),
+      }).catch(() => {});
+    }
     setProgress((prev) => ({
       ...prev,
       xp: prev.xp + amount,
@@ -1083,6 +1159,12 @@ export default function App() {
     </>
   );
 
+  // 0. Public Referral Landing Route (/r/:code)
+  if (/^\/r\/SS-[A-Z0-9]{6}$/i.test(routePath)) {
+    const refCode = routePath.slice(3).toUpperCase();
+    return <ReferralLandingView code={refCode} onNavigate={navigate} />;
+  }
+
   // 1. Auth Portal (/login, /signup, /forgot-password, /reset-password, /verify-email)
   if (isAuthPath(routePath)) {
     return (
@@ -1142,6 +1224,7 @@ export default function App() {
           onToggleTheme={() => setTheme((prev) => (prev === 'day' ? 'night' : 'day'))}
           onNavigate={navigate}
           onOpenPlans={() => setTrialModalState({ open: true, planId: 'free', sibling: false })}
+          onSignOut={() => void handleCloudSignOut()}
         />
         {sharedModals}
       </MotionConfig>
@@ -1157,6 +1240,7 @@ export default function App() {
           theme={theme}
           onToggleTheme={() => setTheme((prev) => (prev === 'day' ? 'night' : 'day'))}
           onNavigate={navigate}
+          onSignOut={() => void handleCloudSignOut()}
         />
         {sharedModals}
       </MotionConfig>
@@ -1297,7 +1381,7 @@ export default function App() {
             />
           )}
 
-          {routePath === '/app/labs' && <InteractiveExplorers onEarnXp={handleEarnXp} />}
+          {routePath === '/app/labs' && <InteractiveExplorers embedded onEarnXp={handleEarnXp} />}
 
           {routePath === '/app/focus' && (
             <FocusTimerPage
@@ -1324,6 +1408,49 @@ export default function App() {
               onAdd={handleAddTask}
               onToggle={handleToggleTask}
               onDelete={handleDeleteTask}
+            />
+          )}
+
+          {routePath === '/app/voice-tutor' && (
+            <VoiceTutorPage
+              gradeBand={gradeBand}
+              cloudUser={cloudUser}
+              onEarnXp={handleEarnXp}
+            />
+          )}
+
+          {routePath === '/app/notes' && (
+            <NotesLibraryPage
+              gradeBand={gradeBand}
+              cloudUser={cloudUser}
+              onNavigate={navigate}
+              onEarnXp={handleEarnXp}
+            />
+          )}
+
+          {routePath === '/app/curriculum' && (
+            <CurriculumPage
+              gradeBand={gradeBand}
+              cloudUser={cloudUser}
+              onNavigate={navigate}
+            />
+          )}
+
+          {routePath === '/app/community' && (
+            <CommunityPage
+              gradeBand={gradeBand}
+              cloudUser={cloudUser}
+              accountRole={role}
+            />
+          )}
+
+          {routePath === '/app/referrals' && (
+            <ReferralsPage
+              cloudUser={cloudUser}
+              onOpenAuth={() => {
+                if (cloudUser) setAccountModalOpen(true);
+                else navigate('/login');
+              }}
             />
           )}
 

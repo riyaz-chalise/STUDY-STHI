@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import {
+  BookMarked,
+  CalendarDays,
   Check,
   CheckCircle2,
   Clock,
   Copy,
+  Layers,
   Pause,
   Play,
   Plus,
@@ -21,6 +24,19 @@ import {
   respondToParentLink,
 } from '../lib/firebase';
 import { FLASHCARDS_BY_GRADE } from '../data/phase2';
+import {
+  Button,
+  EmptyState,
+  FieldLabel,
+  Input,
+  NoticeBanner,
+  PageHeader,
+  SectionHeader,
+  SegmentedTabs,
+  Select,
+  StatCard,
+  SurfaceCard,
+} from './ui/DesignSystem';
 
 export interface LocalTask {
   id: string;
@@ -59,29 +75,36 @@ export function FlashcardsPage({
   const card = cards[index];
   if (!card) {
     return (
-      <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-10 text-center text-sm text-[#6B7280] dark:text-slate-400">
-        No flashcards available for Class {gradeBand} yet.
+      <div className="max-w-3xl space-y-6">
+        <PageHeader
+          eyebrow={`Class ${gradeBand}`}
+          title="Flashcards"
+          description="Practice key formulas, definitions, and board exam traps."
+        />
+        <EmptyState
+          icon={Layers}
+          title={`No flashcards available for Class ${gradeBand} yet`}
+          description="Switch to another class band in the top bar to review available decks."
+        />
       </div>
     );
   }
 
   const isMastered = masteredIds.includes(card.id);
+  const bandMasteredCount = masteredIds.filter((id) => cards.some((c) => c.id === id)).length;
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
-      <div className="flex items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-bold">Flashcards · Class {gradeBand}</h1>
-          <p className="text-xs text-[#6B7280] dark:text-slate-400 mt-1">
-            Card {index + 1} of {cards.length} · {masteredIds.filter((id) => cards.some((c) => c.id === id)).length} mastered in this band
-          </p>
-        </div>
-      </div>
+    <div className="max-w-3xl space-y-6">
+      <PageHeader
+        eyebrow={`Class ${gradeBand} · Card ${index + 1} of ${cards.length}`}
+        title="Flashcards"
+        description={`${bandMasteredCount} of ${cards.length} mastered in this class band. Click the card to reveal the explanation and exam tip.`}
+      />
 
       <button
         type="button"
         onClick={() => setFlipped((prev) => !prev)}
-        className="w-full min-h-[260px] rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-8 text-left flex flex-col justify-between gap-6 cursor-pointer hover:border-[#2563EB] dark:hover:border-[#FBBF24] transition-colors"
+        className="w-full min-h-[260px] rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-6 sm:p-8 text-left flex flex-col justify-between gap-6 cursor-pointer hover:border-[#2563EB] dark:hover:border-[#FBBF24] transition-colors"
       >
         <div className="text-xs font-mono text-[#6B7280] dark:text-slate-400">
           {card.subject} · {flipped ? 'Explanation & Exam Tip' : 'Prompt — click to reveal'}
@@ -95,9 +118,9 @@ export function FlashcardsPage({
               <div className="text-sm text-[#4B5563] dark:text-slate-300">{card.nepaliTip}</div>
             )}
             {card.boardTrap && (
-              <div className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 rounded-lg px-3 py-2">
-                Exam trap: {card.boardTrap}
-              </div>
+              <NoticeBanner tone="warning" title="Exam trap">
+                {card.boardTrap}
+              </NoticeBanner>
             )}
           </div>
         ) : (
@@ -117,36 +140,32 @@ export function FlashcardsPage({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="md"
             disabled={index === 0}
             onClick={() => { setIndex((i) => Math.max(0, i - 1)); setFlipped(false); }}
-            className="px-4 py-2 rounded-lg border border-slate-200 dark:border-white/15 text-xs font-semibold cursor-pointer disabled:opacity-40"
           >
             Previous
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="secondary"
+            size="md"
             disabled={index >= cards.length - 1}
             onClick={() => { setIndex((i) => Math.min(cards.length - 1, i + 1)); setFlipped(false); }}
-            className="px-4 py-2 rounded-lg border border-slate-200 dark:border-white/15 text-xs font-semibold cursor-pointer disabled:opacity-40"
           >
             Next
-          </button>
+          </Button>
         </div>
 
-        <button
-          type="button"
+        <Button
+          variant={isMastered ? 'success' : 'primary'}
+          size="md"
           onClick={() => onMaster(card.id, `${card.subject}: ${card.frontTitle}`)}
-          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
-            isMastered
-              ? 'bg-[#ECFDF5] dark:bg-[#0F2A24] text-[#059669] dark:text-[#10B981] border border-[#A7F3D0] dark:border-[#10B981]/30'
-              : 'bg-[#2563EB] dark:bg-[#FBBF24] text-white dark:text-[#0B1021]'
-          }`}
         >
           <CheckCircle2 className="w-4 h-4" />
           {isMastered ? 'Mastered' : 'Mark Mastered'}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -170,6 +189,8 @@ export function MistakeVaultPage({
   const [explanation, setExplanation] = useState('');
   const [filter, setFilter] = useState<'all' | 'pending' | 'mastered'>('all');
 
+  const pendingCount = items.filter((m) => !m.mastered).length;
+  const masteredCount = items.length - pendingCount;
   const filtered = items.filter((m) =>
     filter === 'all' ? true : filter === 'mastered' ? m.mastered : !m.mastered,
   );
@@ -191,79 +212,88 @@ export function MistakeVaultPage({
 
   return (
     <div className="space-y-6 max-w-4xl">
-      <div>
-        <h1 className="font-display text-2xl font-bold">Mistake Vault</h1>
-        <p className="text-sm text-[#6B7280] dark:text-slate-400 mt-1">
-          Save real questions you missed, review corrections, and mark them mastered once you solve them cleanly.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Spaced Review"
+        title="Mistake Vault"
+        description="Save real questions you missed, review corrections, and mark them mastered once you solve them cleanly."
+      />
 
-      <form onSubmit={handleCreate} className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-5 space-y-3">
-        <div className="text-xs font-semibold">Add a mistake to review</div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <input
-            type="text"
-            required
-            placeholder="Question or problem"
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            className="sm:col-span-2 text-sm rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-3.5 py-2"
-          />
-          <input
-            type="text"
-            placeholder="Subject"
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-            className="text-sm rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-3.5 py-2"
-          />
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <input
-            type="text"
-            required
-            placeholder="Correct answer or formula"
-            value={correctAnswer}
-            onChange={(e) => setCorrectAnswer(e.target.value)}
-            className="text-sm rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-3.5 py-2"
-          />
-          <input
-            type="text"
-            placeholder="Short note / why it went wrong (optional)"
-            value={explanation}
-            onChange={(e) => setExplanation(e.target.value)}
-            className="text-sm rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-3.5 py-2"
-          />
-        </div>
-        <button type="submit" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2563EB] dark:bg-[#FBBF24] text-white dark:text-[#0B1021] text-xs font-semibold cursor-pointer">
-          <Plus className="w-4 h-4" /> Save Mistake
-        </button>
-      </form>
+      <SurfaceCard padding="md" className="space-y-4">
+        <SectionHeader title="Add a mistake to review" />
+        <form onSubmit={handleCreate} className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="sm:col-span-2">
+              <FieldLabel htmlFor="mv-question">Question or problem</FieldLabel>
+              <Input
+                id="mv-question"
+                type="text"
+                required
+                placeholder="e.g., Factorize x² − 7x + 12"
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+              />
+            </div>
+            <div>
+              <FieldLabel htmlFor="mv-subject">Subject</FieldLabel>
+              <Input
+                id="mv-subject"
+                type="text"
+                placeholder="Mathematics"
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <FieldLabel htmlFor="mv-answer">Correct answer or formula</FieldLabel>
+              <Input
+                id="mv-answer"
+                type="text"
+                required
+                placeholder="(x − 3)(x − 4)"
+                value={correctAnswer}
+                onChange={(e) => setCorrectAnswer(e.target.value)}
+              />
+            </div>
+            <div>
+              <FieldLabel htmlFor="mv-note">Short note (optional)</FieldLabel>
+              <Input
+                id="mv-note"
+                type="text"
+                placeholder="Why it went wrong"
+                value={explanation}
+                onChange={(e) => setExplanation(e.target.value)}
+              />
+            </div>
+          </div>
+          <Button type="submit" variant="primary" size="md">
+            <Plus className="w-4 h-4" /> Save Mistake
+          </Button>
+        </form>
+      </SurfaceCard>
 
-      <div className="flex items-center gap-2">
-        {(['all', 'pending', 'mastered'] as const).map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => setFilter(tab)}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold capitalize cursor-pointer ${
-              filter === tab
-                ? 'bg-[#111827] dark:bg-[#FBBF24] text-white dark:text-[#0B1021]'
-                : 'border border-slate-200 dark:border-white/15 text-[#4B5563] dark:text-slate-300'
-            }`}
-          >
-            {tab}
-          </button>
-        ))}
-      </div>
+      <SegmentedTabs
+        ariaLabel="Filter mistakes"
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { value: 'all', label: 'All', count: items.length },
+          { value: 'pending', label: 'Needs Review', count: pendingCount },
+          { value: 'mastered', label: 'Mastered', count: masteredCount },
+        ]}
+      />
 
       {filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 dark:border-white/15 p-10 text-center text-xs text-[#6B7280] dark:text-slate-400">
-          No mistakes saved in this view yet.
-        </div>
+        <EmptyState
+          icon={BookMarked}
+          title="No mistakes in this view"
+          description="Questions you miss during Mock Exams or save manually above will appear here for focused revision."
+        />
       ) : (
         <div className="space-y-3">
           {filtered.map((m) => (
-            <div key={m.id} className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+            <SurfaceCard key={m.id} padding="md" className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
               <div className="space-y-1.5 min-w-0">
                 <div className="text-xs text-[#6B7280] dark:text-slate-400">
                   {m.subject} · {m.mastered ? 'Mastered' : 'Needs Review'}
@@ -274,15 +304,15 @@ export function MistakeVaultPage({
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 {!m.mastered && (
-                  <button type="button" onClick={() => onToggleMastered(m.id)} className="px-3 py-1.5 rounded-lg bg-[#059669] text-white text-xs font-semibold cursor-pointer">
+                  <Button variant="success" size="sm" onClick={() => onToggleMastered(m.id)}>
                     Mark Mastered
-                  </button>
+                  </Button>
                 )}
-                <button type="button" onClick={() => onRemove(m.id)} aria-label="Remove mistake" className="p-2 rounded-lg border border-slate-200 dark:border-white/15 text-red-500 cursor-pointer">
+                <Button variant="danger" size="sm" onClick={() => onRemove(m.id)} aria-label="Remove mistake">
                   <Trash2 className="w-4 h-4" />
-                </button>
+                </Button>
               </div>
-            </div>
+            </SurfaceCard>
           ))}
         </div>
       )}
@@ -332,40 +362,45 @@ export function FocusTimerPage({
 
   return (
     <div className="max-w-3xl space-y-6">
-      <div>
-        <h1 className="font-display text-2xl font-bold">Focus Timer</h1>
-        <p className="text-sm text-[#6B7280] dark:text-slate-400 mt-1">
-          Track real study duration. Completed sessions are saved to your progress history.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Study Sessions"
+        title="Focus Timer"
+        description="Track real study duration. Completed sessions are saved to your progress history."
+      />
 
-      <div className="rounded-xl bg-amber-50 dark:bg-[#2B2110] border border-amber-200 dark:border-amber-500/30 p-4 text-xs text-amber-900 dark:text-amber-100 leading-relaxed">
-        <strong>Honest browser limit:</strong> A web browser cannot remotely lock or block YouTube, TikTok, or games on your phone. Phone-level app blocking requires a separate native Android application.
-      </div>
+      <NoticeBanner tone="warning" title="Honest browser limit">
+        A web browser cannot remotely lock or block YouTube, TikTok, or games on your phone. Phone-level app blocking requires a separate native Android application.
+      </NoticeBanner>
 
-      <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-8 text-center space-y-6">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md mx-auto">
-          <input
-            type="text"
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-            placeholder="Subject"
-            className="text-sm rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-3 py-2"
-          />
-          <select
-            value={targetMins}
-            disabled={running}
-            onChange={(e) => {
-              const m = Number(e.target.value);
-              setTargetMins(m);
-              setSecondsLeft(m * 60);
-            }}
-            className="text-sm rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-3 py-2"
-          >
-            {[15, 25, 45, 60].map((m) => (
-              <option key={m} value={m}>{m} minutes</option>
-            ))}
-          </select>
+      <SurfaceCard padding="lg" className="text-center space-y-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md mx-auto text-left">
+          <div>
+            <FieldLabel htmlFor="focus-subject">Subject</FieldLabel>
+            <Input
+              id="focus-subject"
+              type="text"
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              placeholder="Subject"
+            />
+          </div>
+          <div>
+            <FieldLabel htmlFor="focus-duration">Session length</FieldLabel>
+            <Select
+              id="focus-duration"
+              value={targetMins}
+              disabled={running}
+              onChange={(e) => {
+                const m = Number(e.target.value);
+                setTargetMins(m);
+                setSecondsLeft(m * 60);
+              }}
+            >
+              {[15, 25, 45, 60].map((m) => (
+                <option key={m} value={m}>{m} minutes</option>
+              ))}
+            </Select>
+          </div>
         </div>
 
         <div className="font-mono tabular-nums text-6xl sm:text-7xl font-bold tracking-tight text-[#111827] dark:text-white">
@@ -373,55 +408,50 @@ export function FocusTimerPage({
         </div>
 
         <div className="flex flex-wrap items-center justify-center gap-3">
-          <button
-            type="button"
-            onClick={() => setRunning((r) => !r)}
-            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-[#2563EB] dark:bg-[#FBBF24] text-white dark:text-[#0B1021] text-sm font-semibold cursor-pointer"
-          >
+          <Button variant="primary" size="lg" onClick={() => setRunning((r) => !r)}>
             {running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
             {running ? 'Pause' : 'Start'}
-          </button>
-          <button
-            type="button"
-            onClick={handleFinishNow}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-300 dark:border-white/20 text-sm font-semibold cursor-pointer"
-          >
+          </Button>
+          <Button variant="secondary" size="lg" onClick={handleFinishNow}>
             <Check className="w-4 h-4" /> Finish &amp; Save
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="tertiary"
+            size="lg"
             onClick={() => { setRunning(false); setSecondsLeft(targetMins * 60); }}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-white/15 text-sm font-medium text-[#6B7280] dark:text-slate-400 cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" /> Reset
-          </button>
+          </Button>
         </div>
-      </div>
+      </SurfaceCard>
 
-      <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-base font-bold inline-flex items-center gap-2">
-            <Clock className="w-4 h-4 text-[#2563EB] dark:text-[#FBBF24]" /> Completed Sessions ({sessions.length})
-          </h2>
-          <span className="font-mono text-xs text-[#6B7280] dark:text-slate-400">
-            Total: {sessions.reduce((sum, s) => sum + s.durationMinutes, 0)} min
-          </span>
-        </div>
+      <SurfaceCard padding="md" className="space-y-4">
+        <SectionHeader
+          icon={Clock}
+          title={`Completed Sessions (${sessions.length})`}
+          actions={
+            <span className="font-mono text-xs text-[#6B7280] dark:text-slate-400">
+              Total: {sessions.reduce((sum, s) => sum + s.durationMinutes, 0)} min
+            </span>
+          }
+        />
         {sessions.length === 0 ? (
-          <p className="text-xs text-[#6B7280] dark:text-slate-400">No focus sessions saved yet. Complete a timer sprint to log your first session.</p>
+          <p className="text-xs text-[#6B7280] dark:text-slate-400">
+            No focus sessions saved yet. Complete a timer sprint to log your first session.
+          </p>
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-white/5">
             {sessions.slice(0, 10).map((s) => (
-              <div key={s.id} className="py-2.5 flex items-center justify-between text-xs">
-                <span className="font-semibold">{s.subject}</span>
-                <span className="font-mono tabular-nums text-[#6B7280] dark:text-slate-400">
+              <div key={s.id} className="py-2.5 flex items-center justify-between text-xs gap-3">
+                <span className="font-semibold truncate">{s.subject}</span>
+                <span className="font-mono tabular-nums text-[#6B7280] dark:text-slate-400 shrink-0">
                   {s.durationMinutes} min · {new Date(s.completedAt).toLocaleDateString()}
                 </span>
               </div>
             ))}
           </div>
         )}
-      </div>
+      </SurfaceCard>
     </div>
   );
 }
@@ -453,52 +483,55 @@ export function ProgressPage({
 
   return (
     <div className="space-y-6 max-w-5xl">
-      <div>
-        <h1 className="font-display text-2xl font-bold">Learning Progress</h1>
-        <p className="text-sm text-[#6B7280] dark:text-slate-400 mt-1">
-          Every figure below comes strictly from your actual completed activities—starting at zero.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Activity Analytics"
+        title="Learning Progress"
+        description="Every figure below comes strictly from your actual completed activities — starting at zero."
+      />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          ['Total Study Time', `${totalMinutes} min`],
-          ['Mock Quizzes Taken', String(completedQuizzes)],
-          ['Average Quiz Score', avgScore === null ? '—' : `${avgScore}%`],
-          ['Doubts / XP', `${doubtsSolved} · ${xp} XP`],
-        ].map(([label, val]) => (
-          <div key={label} className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-5">
-            <div className="text-xs text-[#6B7280] dark:text-slate-400">{label}</div>
-            <div className="mt-2 font-mono tabular-nums text-2xl font-bold">{val}</div>
-          </div>
-        ))}
+        <StatCard label="Total Study Time" value={`${totalMinutes} min`} />
+        <StatCard label="Mock Quizzes Taken" value={completedQuizzes} />
+        <StatCard label="Average Quiz Score" value={avgScore === null ? '—' : `${avgScore}%`} />
+        <StatCard label="Doubts Solved" value={doubtsSolved} hint={`${xp.toLocaleString()} total XP`} />
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-6 space-y-3">
-          <h2 className="font-display text-base font-bold">Flashcards &amp; Mistakes</h2>
-          <div className="text-xs text-[#4B5563] dark:text-slate-300 space-y-1.5">
-            <div>Flashcards mastered: <strong className="font-mono">{masteredFlashcardsCount}</strong></div>
-            <div>Mistakes saved: <strong className="font-mono">{mistakeVault.length}</strong></div>
-            <div>Mistakes resolved: <strong className="font-mono">{masteredMistakes}</strong></div>
+        <SurfaceCard padding="md" className="space-y-4">
+          <SectionHeader title="Flashcards & Mistakes" />
+          <div className="divide-y divide-slate-100 dark:divide-white/5 text-xs">
+            <div className="py-2.5 flex items-center justify-between">
+              <span className="text-[#4B5563] dark:text-slate-300">Flashcards mastered</span>
+              <strong className="font-mono tabular-nums text-sm">{masteredFlashcardsCount}</strong>
+            </div>
+            <div className="py-2.5 flex items-center justify-between">
+              <span className="text-[#4B5563] dark:text-slate-300">Mistakes saved</span>
+              <strong className="font-mono tabular-nums text-sm">{mistakeVault.length}</strong>
+            </div>
+            <div className="py-2.5 flex items-center justify-between">
+              <span className="text-[#4B5563] dark:text-slate-300">Mistakes resolved</span>
+              <strong className="font-mono tabular-nums text-sm text-[#059669] dark:text-[#10B981]">{masteredMistakes}</strong>
+            </div>
           </div>
-        </div>
+        </SurfaceCard>
 
-        <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-6 space-y-3">
-          <h2 className="font-display text-base font-bold">Recent Exam Scores</h2>
+        <SurfaceCard padding="md" className="space-y-4">
+          <SectionHeader title="Recent Exam Scores" />
           {quizHistory.length === 0 ? (
-            <p className="text-xs text-[#6B7280] dark:text-slate-400">No exam attempts recorded yet.</p>
+            <p className="text-xs text-[#6B7280] dark:text-slate-400">
+              No exam attempts recorded yet.
+            </p>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-white/5">
               {quizHistory.slice(-8).reverse().map((q) => (
-                <div key={q.id} className="py-2 flex items-center justify-between text-xs">
-                  <span className="truncate pr-2">{q.topic}</span>
-                  <span className="font-mono tabular-nums font-semibold">{q.scorePercent}%</span>
+                <div key={q.id} className="py-2.5 flex items-center justify-between text-xs gap-2">
+                  <span className="truncate">{q.topic}</span>
+                  <span className="font-mono tabular-nums font-semibold shrink-0">{q.scorePercent}%</span>
                 </div>
               ))}
             </div>
           )}
-        </div>
+        </SurfaceCard>
       </div>
     </div>
   );
@@ -529,71 +562,94 @@ export function CalendarTasksPage({
 
   return (
     <div className="space-y-6 max-w-3xl">
-      <div>
-        <h1 className="font-display text-2xl font-bold">Study Calendar &amp; Tasks</h1>
-        <p className="text-sm text-[#6B7280] dark:text-slate-400 mt-1">
-          Plan homework deadlines and revision targets. Saved to your device and synced when signed in.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Study Planner"
+        title="Study Calendar & Tasks"
+        description="Plan homework deadlines and revision targets. Saved to your device and synced when signed in."
+      />
 
-      <form onSubmit={handleSubmit} className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-5 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-        <div className="sm:col-span-5">
-          <label className="block text-xs font-semibold mb-1">Task title</label>
-          <input
-            type="text"
-            required
-            placeholder="e.g., Revise Trigonometry identities"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="w-full text-sm rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-3 py-2"
-          />
-        </div>
-        <div className="sm:col-span-3">
-          <label className="block text-xs font-semibold mb-1">Subject</label>
-          <input
-            type="text"
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-            className="w-full text-sm rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-3 py-2"
-          />
-        </div>
-        <div className="sm:col-span-2">
-          <label className="block text-xs font-semibold mb-1">Due date</label>
-          <input
-            type="date"
-            value={dueDate}
-            onChange={(e) => setDueDate(e.target.value)}
-            className="w-full text-xs rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-2.5 py-2.5"
-          />
-        </div>
-        <button type="submit" className="sm:col-span-2 py-2.5 px-3 rounded-lg bg-[#2563EB] dark:bg-[#FBBF24] text-white dark:text-[#0B1021] text-xs font-semibold cursor-pointer">
-          Add
-        </button>
-      </form>
+      <SurfaceCard padding="md">
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+          <div className="sm:col-span-5">
+            <FieldLabel htmlFor="task-title">Task title</FieldLabel>
+            <Input
+              id="task-title"
+              type="text"
+              required
+              placeholder="e.g., Revise Trigonometry identities"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </div>
+          <div className="sm:col-span-3">
+            <FieldLabel htmlFor="task-subject">Subject</FieldLabel>
+            <Input
+              id="task-subject"
+              type="text"
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <FieldLabel htmlFor="task-due">Due date</FieldLabel>
+            <Input
+              id="task-due"
+              type="date"
+              value={dueDate}
+              onChange={(e) => setDueDate(e.target.value)}
+              className="text-xs px-2.5"
+            />
+          </div>
+          <Button type="submit" variant="primary" size="lg" className="sm:col-span-2 w-full">
+            Add
+          </Button>
+        </form>
+      </SurfaceCard>
 
       {tasks.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 dark:border-white/15 p-10 text-center text-xs text-[#6B7280] dark:text-slate-400">
-          No upcoming study tasks yet.
-        </div>
+        <EmptyState
+          icon={CalendarDays}
+          title="No upcoming study tasks yet"
+          description="Add a revision target or homework deadline above to track your daily plan."
+        />
       ) : (
-        <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 divide-y divide-slate-100 dark:divide-white/5">
+        <SurfaceCard padding="none" className="divide-y divide-slate-100 dark:divide-white/5 overflow-hidden">
           {tasks.map((t) => (
             <div key={t.id} className="p-4 flex items-center justify-between gap-3">
-              <button type="button" onClick={() => onToggle(t.id)} className="flex items-center gap-3 text-left min-w-0 cursor-pointer">
-                <span className={`w-5 h-5 rounded-md border inline-flex items-center justify-center shrink-0 ${t.completed ? 'bg-[#059669] border-[#059669] text-white' : 'border-slate-300 dark:border-white/25'}`}>
+              <button
+                type="button"
+                onClick={() => onToggle(t.id)}
+                className="flex items-center gap-3 text-left min-w-0 cursor-pointer"
+              >
+                <span
+                  className={`w-5 h-5 rounded-md border inline-flex items-center justify-center shrink-0 transition-colors ${
+                    t.completed
+                      ? 'bg-[#059669] border-[#059669] text-white'
+                      : 'border-slate-300 dark:border-white/25'
+                  }`}
+                >
                   {t.completed && <Check className="w-3.5 h-3.5" />}
                 </span>
                 <div className="min-w-0">
-                  <div className={`text-sm font-medium truncate ${t.completed ? 'line-through text-[#9CA3AF]' : ''}`}>{t.title}</div>
-                  <div className="text-xs text-[#6B7280] dark:text-slate-400">{t.subject} · Due {t.dueDate}</div>
+                  <div className={`text-sm font-medium truncate ${t.completed ? 'line-through text-[#9CA3AF]' : ''}`}>
+                    {t.title}
+                  </div>
+                  <div className="text-xs text-[#6B7280] dark:text-slate-400">
+                    {t.subject} · Due {t.dueDate}
+                  </div>
                 </div>
               </button>
-              <button type="button" onClick={() => onDelete(t.id)} aria-label="Delete task" className="p-1.5 text-slate-400 hover:text-red-500 cursor-pointer">
+              <button
+                type="button"
+                onClick={() => onDelete(t.id)}
+                aria-label="Delete task"
+                className="p-2 rounded-[10px] text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+              >
                 <Trash2 className="w-4 h-4" />
               </button>
             </div>
           ))}
-        </div>
+        </SurfaceCard>
       )}
     </div>
   );
@@ -658,72 +714,75 @@ export function StudentParentLinkCard({
   };
 
   return (
-    <section className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-6 space-y-4 max-w-4xl">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-base font-bold inline-flex items-center gap-2">
-            <Users className="w-4 h-4 text-[#2563EB] dark:text-[#FBBF24]" />
-            Parent Account Linking
-          </h2>
-          <p className="text-xs text-[#6B7280] dark:text-slate-400 mt-0.5">
-            Share your 6-character code with a parent. They can view your progress only after you approve the request.
-          </p>
-        </div>
-        <button
-          type="button"
-          disabled={busy || !user?.emailVerified}
-          onClick={() => void handleGenerate()}
-          className="px-3.5 py-2 rounded-lg bg-[#2563EB] dark:bg-[#FBBF24] text-white dark:text-[#0B1021] text-xs font-semibold cursor-pointer disabled:opacity-50"
-        >
-          {code ? 'Refresh Code' : 'Generate Link Code'}
-        </button>
-      </div>
+    <SurfaceCard padding="md" className="space-y-4 max-w-4xl">
+      <SectionHeader
+        icon={Users}
+        title="Parent Account Linking"
+        description="Share your 6-character code with a parent. They can view your progress only after you approve the request."
+        actions={
+          <Button
+            variant="primary"
+            size="sm"
+            loading={busy}
+            disabled={!user?.emailVerified}
+            onClick={() => void handleGenerate()}
+          >
+            {code ? 'Refresh Code' : 'Generate Link Code'}
+          </Button>
+        }
+      />
 
       {!user?.emailVerified && (
-        <p className="text-xs text-[#6B7280] dark:text-slate-400">
+        <NoticeBanner tone="info">
           Sign in with a verified email address to enable parent account linking.
-        </p>
+        </NoticeBanner>
       )}
 
-      {error && <div className="text-xs text-red-600 dark:text-red-400">{error}</div>}
+      {error && <NoticeBanner tone="danger">{error}</NoticeBanner>}
 
       {code && (
         <div className="flex items-center gap-3 p-3.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0B1021] border border-slate-200 dark:border-white/10">
           <span className="font-mono text-lg font-bold tracking-widest">{code}</span>
-          <button type="button" onClick={() => void handleCopy()} className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] dark:text-[#FBBF24] cursor-pointer">
-            {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+          <Button variant="tertiary" size="sm" onClick={() => void handleCopy()}>
+            {copied ? <Check className="w-3.5 h-3.5 text-[#059669]" /> : <Copy className="w-3.5 h-3.5" />}
             {copied ? 'Copied' : 'Copy'}
-          </button>
+          </Button>
         </div>
       )}
 
       {links.length > 0 && (
-        <div className="divide-y divide-slate-100 dark:divide-white/5 pt-2">
+        <div className="divide-y divide-slate-100 dark:divide-white/5 pt-1">
           {links.map((l) => (
             <div key={l.id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div>
                 <span className="font-semibold">{l.parentName || 'Parent'}</span>
-                <span className="text-[#6B7280] dark:text-slate-400"> · Status: {l.status}</span>
+                <span className="text-[#6B7280] dark:text-slate-400 capitalize"> · {l.status}</span>
               </div>
               <div className="flex items-center gap-2">
                 {l.status === 'pending' && (
                   <>
-                    <button type="button" onClick={() => void handleRespond(l.id, 'approved')} className="px-3 py-1 rounded-md bg-[#059669] text-white font-semibold cursor-pointer">
+                    <Button variant="success" size="sm" onClick={() => void handleRespond(l.id, 'approved')}>
                       Approve
-                    </button>
-                    <button type="button" onClick={() => void handleRespond(l.id, 'rejected')} className="px-3 py-1 rounded-md border border-slate-200 dark:border-white/15 cursor-pointer">
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={() => void handleRespond(l.id, 'rejected')}>
                       Reject
-                    </button>
+                    </Button>
                   </>
                 )}
-                <button type="button" onClick={() => { void deleteParentLink(l.id).then(refresh); }} className="text-red-500 hover:underline cursor-pointer">
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={() => {
+                    void deleteParentLink(l.id).then(refresh);
+                  }}
+                >
                   Remove
-                </button>
+                </Button>
               </div>
             </div>
           ))}
         </div>
       )}
-    </section>
+    </SurfaceCard>
   );
 }

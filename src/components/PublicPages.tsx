@@ -26,6 +26,7 @@ import { InteractiveExplorers } from './InteractiveExplorers';
 import { HeroStudio } from './HeroStudio';
 import { ScrollRevealManifesto } from './ScrollRevealManifesto';
 import { BentoSkillsGrid } from './BentoSkillsGrid';
+import { BrandMark } from './ui/DesignSystem';
 
 export type PublicPath =
   | '/'
@@ -216,14 +217,9 @@ function PublicShell({
               e.preventDefault();
               handleLink('/');
             }}
-            className="inline-flex items-center gap-2 font-display text-lg font-extrabold tracking-tight text-[#111827] dark:text-white whitespace-nowrap shrink-0"
+            className="shrink-0"
           >
-            <img
-              src="/assets/aistudio/image_5b3e3bce_9112a767.jpg"
-              alt="Study Sathi"
-              className="w-7 h-7 rounded-md object-contain bg-white ring-1 ring-black/10 shrink-0"
-            />
-            <span>Study Sathi</span>
+            <BrandMark />
           </a>
 
           <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-6">

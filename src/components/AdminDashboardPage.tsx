@@ -3,11 +3,13 @@ import {
   Activity,
   ArrowLeft,
   ArrowRight,
+  BarChart3,
   CheckCircle2,
   CreditCard,
   Download,
   Eye,
   EyeOff,
+  Gift,
   Image as ImageIcon,
   Loader2,
   Lock,
@@ -26,6 +28,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { ThemeMode } from '../types/study';
+import { BrandMark } from './ui/DesignSystem';
 
 interface AdminStats {
   pendingPayments: number;
@@ -98,10 +101,62 @@ interface HealthRoute {
   role: string;
 }
 
-type AdminTab = 'overview' | 'payments' | 'users' | 'contacts' | 'audit' | 'health';
+interface AdminAnalytics {
+  totalEvents: number;
+  dau: number;
+  wau: number;
+  mau: number;
+  signups: number;
+  activatedLearners: number;
+  retention: {
+    d1: { eligible: number; retained: number; percent: number | null };
+    d7: { eligible: number; retained: number; percent: number | null };
+    d30: { eligible: number; retained: number; percent: number | null };
+  };
+  featureAdoption: { event: string; count: number }[];
+  aiRoutes: {
+    route: string;
+    requests: number;
+    successes: number;
+    failures: number;
+    avgLatencyMs: number;
+    errorRatePercent: number;
+    lastErrorCategory: string | null;
+  }[];
+  referrals: {
+    totalCodes: number;
+    totalClicks: number;
+    totalClaims: number;
+    converted: number;
+    conversionPercent: number | null;
+  };
+}
+
+interface AdminReferralsPayload {
+  campaign: {
+    active: boolean;
+    rewardDays: number;
+    rulesSummary: string;
+    updatedAt: string;
+  };
+  totalCodes: number;
+  totalClicks: number;
+  referrals: {
+    id: string;
+    code: string;
+    status: string;
+    flagReason: string | null;
+    rewardDays: number;
+    createdAt: string;
+  }[];
+}
+
+type AdminTab = 'overview' | 'analytics' | 'referrals' | 'payments' | 'users' | 'contacts' | 'audit' | 'health';
 
 const NAV_ITEMS: { id: AdminTab; label: string; icon: typeof Activity }[] = [
   { id: 'overview', label: 'Overview', icon: Activity },
+  { id: 'analytics', label: 'Growth & Analytics', icon: BarChart3 },
+  { id: 'referrals', label: 'Referrals', icon: Gift },
   { id: 'payments', label: 'Payments Queue', icon: CreditCard },
   { id: 'users', label: 'Accounts & Pro', icon: Users },
   { id: 'contacts', label: 'Support Inbox', icon: Mail },
@@ -111,6 +166,8 @@ const NAV_ITEMS: { id: AdminTab; label: string; icon: typeof Activity }[] = [
 
 const TAB_TITLES: Record<AdminTab, string> = {
   overview: 'Overview',
+  analytics: 'Growth & Product Analytics',
+  referrals: 'Referral Engine & Campaigns',
   payments: 'Payments Queue',
   users: 'Accounts & Pro Entitlements',
   contacts: 'Support Inbox',
@@ -164,6 +221,11 @@ export function AdminDashboardPage({
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const [stats, setStats] = useState<AdminStats | null>(null);
+  const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null);
+  const [referralsData, setReferralsData] = useState<AdminReferralsPayload | null>(null);
+  const [campaignDays, setCampaignDays] = useState(14);
+  const [campaignRules, setCampaignRules] = useState('');
+  const [campaignActive, setCampaignActive] = useState(true);
   const [payments, setPayments] = useState<AdminPayment[]>([]);
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [contacts, setContacts] = useState<AdminContact[]>([]);
@@ -237,13 +299,15 @@ export function AdminDashboardPage({
     setLoading(true);
     setActionError(null);
     try {
-      const [sResp, pResp, uResp, cResp, aResp, hResp] = await Promise.all([
+      const [sResp, pResp, uResp, cResp, aResp, hResp, anResp, refResp] = await Promise.all([
         fetch('/api/admin/stats', { headers: authHeaders() }),
         fetch('/api/admin/payments', { headers: authHeaders() }),
         fetch('/api/admin/users', { headers: authHeaders() }),
         fetch('/api/admin/contacts', { headers: authHeaders() }),
         fetch('/api/admin/audit', { headers: authHeaders() }),
         fetch('/api/health'),
+        fetch('/api/admin/analytics', { headers: authHeaders() }),
+        fetch('/api/admin/referrals', { headers: authHeaders() }),
       ]);
 
       if (sResp.status === 401 || pResp.status === 401) {
@@ -276,6 +340,16 @@ export function AdminDashboardPage({
       if (hResp.ok) {
         const hData = await hResp.json();
         setRoutes(Array.isArray(hData.routes) ? hData.routes : []);
+      }
+      if (anResp.ok) {
+        setAnalytics(await anResp.json());
+      }
+      if (refResp.ok) {
+        const rData = (await refResp.json()) as AdminReferralsPayload;
+        setReferralsData(rData);
+        setCampaignActive(rData.campaign.active);
+        setCampaignDays(rData.campaign.rewardDays);
+        setCampaignRules(rData.campaign.rulesSummary);
       }
       setLastRefreshed(new Date());
     } catch {
@@ -642,14 +716,9 @@ export function AdminDashboardPage({
             e.preventDefault();
             onNavigate('/');
           }}
-          className="inline-flex items-center gap-2.5 font-display text-base font-extrabold tracking-tight whitespace-nowrap shrink-0"
+          className="shrink-0"
         >
-          <img
-            src="/assets/aistudio/image_5b3e3bce_9112a767.jpg"
-            alt="Study Sathi"
-            className="w-7 h-7 rounded-md bg-white object-contain ring-1 ring-black/10 shrink-0"
-          />
-          <span>Study Sathi</span>
+          <BrandMark size="sm" subtitle="Admin Console" />
         </a>
         <button
           type="button"
@@ -1430,6 +1499,232 @@ export function AdminDashboardPage({
                   </table>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* GROWTH & INTERNAL ANALYTICS */}
+          {tab === 'analytics' && analytics && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-5">
+                  <div className="text-xs text-[#6B7280] dark:text-slate-400">DAU (24h)</div>
+                  <div className="mt-2 font-mono tabular-nums text-2xl font-bold">{analytics.dau}</div>
+                </div>
+                <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-5">
+                  <div className="text-xs text-[#6B7280] dark:text-slate-400">WAU (7d)</div>
+                  <div className="mt-2 font-mono tabular-nums text-2xl font-bold">{analytics.wau}</div>
+                </div>
+                <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-5">
+                  <div className="text-xs text-[#6B7280] dark:text-slate-400">MAU (30d)</div>
+                  <div className="mt-2 font-mono tabular-nums text-2xl font-bold">{analytics.mau}</div>
+                </div>
+                <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-5">
+                  <div className="text-xs text-[#6B7280] dark:text-slate-400">Activated Learners</div>
+                  <div className="mt-2 font-mono tabular-nums text-2xl font-bold">{analytics.activatedLearners}</div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {([
+                  ['D1 Retention', analytics.retention.d1],
+                  ['D7 Retention', analytics.retention.d7],
+                  ['D30 Retention', analytics.retention.d30],
+                ] as const).map(([label, r]) => (
+                  <div key={label} className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-5">
+                    <div className="text-xs text-[#6B7280] dark:text-slate-400">{label}</div>
+                    <div className="mt-2 font-mono tabular-nums text-2xl font-bold">
+                      {r.percent === null ? '—' : `${r.percent}%`}
+                    </div>
+                    <div className="text-[11px] text-[#6B7280] dark:text-slate-400 mt-1">
+                      {r.retained} of {r.eligible} eligible
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-6 space-y-3">
+                  <h2 className="font-display text-lg font-bold">Feature Adoption</h2>
+                  {analytics.featureAdoption.length === 0 ? (
+                    <p className="text-xs text-[#6B7280] dark:text-slate-400">No real events recorded yet.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {analytics.featureAdoption.slice(0, 12).map((row) => (
+                        <div key={row.event} className="flex items-center justify-between text-xs border-b border-slate-100 dark:border-white/5 pb-2">
+                          <span className="font-mono">{row.event}</span>
+                          <span className="font-mono font-bold">{row.count}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-6 space-y-3">
+                  <h2 className="font-display text-lg font-bold">AI Route Latency & Failures</h2>
+                  {analytics.aiRoutes.length === 0 ? (
+                    <p className="text-xs text-[#6B7280] dark:text-slate-400">No AI requests recorded yet.</p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs text-left">
+                        <thead>
+                          <tr className="border-b border-slate-200 dark:border-white/10 text-[#6B7280]">
+                            <th className="py-2 pr-3">Route</th>
+                            <th className="py-2 pr-3">OK/Fail</th>
+                            <th className="py-2 text-right">Avg ms</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                          {analytics.aiRoutes.map((m) => (
+                            <tr key={m.route}>
+                              <td className="py-2 pr-3 font-mono">{m.route}</td>
+                              <td className="py-2 pr-3 font-mono">{m.successes}/{m.failures}</td>
+                              <td className="py-2 text-right font-mono">{m.avgLatencyMs}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* REFERRALS CAMPAIGN & REVIEW */}
+          {tab === 'referrals' && referralsData && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-5">
+                  <div className="text-xs text-[#6B7280] dark:text-slate-400">Referral Codes</div>
+                  <div className="mt-2 font-mono text-2xl font-bold">{referralsData.totalCodes}</div>
+                </div>
+                <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-5">
+                  <div className="text-xs text-[#6B7280] dark:text-slate-400">Total Clicks</div>
+                  <div className="mt-2 font-mono text-2xl font-bold">{referralsData.totalClicks}</div>
+                </div>
+                <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-5">
+                  <div className="text-xs text-[#6B7280] dark:text-slate-400">Claims</div>
+                  <div className="mt-2 font-mono text-2xl font-bold">{referralsData.referrals.length}</div>
+                </div>
+                <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-5">
+                  <div className="text-xs text-[#6B7280] dark:text-slate-400">Flagged</div>
+                  <div className="mt-2 font-mono text-2xl font-bold">
+                    {referralsData.referrals.filter((r) => r.status === 'flagged').length}
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-6 space-y-4">
+                <h2 className="font-display text-lg font-bold">Campaign Configuration</h2>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <label className="flex items-center gap-2 text-sm font-medium">
+                    <input
+                      type="checkbox"
+                      checked={campaignActive}
+                      onChange={(e) => setCampaignActive(e.target.checked)}
+                    />
+                    Campaign Active
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={90}
+                    value={campaignDays}
+                    onChange={(e) => setCampaignDays(Number(e.target.value) || 14)}
+                    className="h-10 px-3 rounded-lg border border-slate-200 dark:border-white/15 bg-transparent text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const resp = await fetch('/api/admin/referrals/campaign', {
+                        method: 'POST',
+                        headers: authHeaders(),
+                        body: JSON.stringify({
+                          active: campaignActive,
+                          rewardDays: campaignDays,
+                          rulesSummary: campaignRules,
+                        }),
+                      });
+                      if (resp.ok) {
+                        setActionNotice('Referral campaign updated.');
+                        void fetchAll();
+                      }
+                    }}
+                    className="h-10 px-4 rounded-lg bg-[#2563EB] text-white text-sm font-semibold cursor-pointer"
+                  >
+                    Save Campaign
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  value={campaignRules}
+                  onChange={(e) => setCampaignRules(e.target.value)}
+                  className="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-white/15 bg-transparent text-sm"
+                  placeholder="Transparent reward rules summary"
+                />
+              </div>
+
+              <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-6 space-y-3">
+                <h2 className="font-display text-lg font-bold">Referral Claims</h2>
+                {referralsData.referrals.length === 0 ? (
+                  <p className="text-xs text-[#6B7280] dark:text-slate-400">No referral claims yet.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs text-left min-w-[560px]">
+                      <thead>
+                        <tr className="border-b border-slate-200 dark:border-white/10 text-[#6B7280]">
+                          <th className="py-2 pr-3">Code</th>
+                          <th className="py-2 pr-3">Status</th>
+                          <th className="py-2 pr-3">Reward</th>
+                          <th className="py-2 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                        {referralsData.referrals.map((r) => (
+                          <tr key={r.id}>
+                            <td className="py-2.5 pr-3 font-mono font-semibold">{r.code}</td>
+                            <td className="py-2.5 pr-3 capitalize">
+                              {r.status}
+                              {r.flagReason ? ` — ${r.flagReason}` : ''}
+                            </td>
+                            <td className="py-2.5 pr-3 font-mono">{r.rewardDays}d</td>
+                            <td className="py-2.5 text-right space-x-2">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await fetch(`/api/admin/referrals/${r.id}/award`, {
+                                    method: 'POST',
+                                    headers: authHeaders(),
+                                    body: JSON.stringify({ action: 'reward' }),
+                                  });
+                                  void fetchAll();
+                                }}
+                                className="px-2.5 py-1 rounded bg-[#059669] text-white font-semibold cursor-pointer"
+                              >
+                                Approve
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await fetch(`/api/admin/referrals/${r.id}/award`, {
+                                    method: 'POST',
+                                    headers: authHeaders(),
+                                    body: JSON.stringify({ action: 'flag' }),
+                                  });
+                                  void fetchAll();
+                                }}
+                                className="px-2.5 py-1 rounded border border-slate-300 dark:border-white/20 cursor-pointer"
+                              >
+                                Flag
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 

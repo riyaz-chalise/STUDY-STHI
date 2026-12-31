@@ -143,6 +143,53 @@ service cloud.firestore {
         && data.xp is number && data.xp >= 0 && data.xp <= 1000000;
     }
 
+    function isValidNote(data, userId) {
+      return data.ownerId is string && data.ownerId == userId
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 160
+        && data.subject is string && data.subject.size() > 0 && data.subject.size() <= 60
+        && data.gradeBand is string && isValidGradeBand(data.gradeBand)
+        && data.kind in ['note', 'writing', 'summary']
+        && data.content is string && data.content.size() > 0 && data.content.size() <= 12000
+        && (!('nepaliRecap' in data) || (data.nepaliRecap is string && data.nepaliRecap.size() <= 1000));
+    }
+
+    function isValidChapter(data, userId) {
+      return data.ownerId is string && data.ownerId == userId
+        && data.curriculum in ['nepal-cdc', 'see', 'neb', 'custom']
+        && data.gradeBand is string && isValidGradeBand(data.gradeBand)
+        && data.subject is string && data.subject.size() > 0 && data.subject.size() <= 60
+        && data.chapterTitle is string && data.chapterTitle.size() > 0 && data.chapterTitle.size() <= 140
+        && data.status in ['not-started', 'in-progress', 'completed'];
+    }
+
+    function isValidStudyGroup(data) {
+      return data.ownerId is string && data.ownerId == request.auth.uid
+        && data.ownerName is string && data.ownerName.size() > 0 && data.ownerName.size() <= 80
+        && data.ownerRole in ['student', 'teacher']
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.subject is string && data.subject.size() > 0 && data.subject.size() <= 60
+        && data.gradeBand is string && isValidGradeBand(data.gradeBand)
+        && (!('description' in data) || (data.description is string && data.description.size() <= 320))
+        && data.visibility in ['public', 'invite-only']
+        && data.joinCode is string && data.joinCode.size() >= 6 && data.joinCode.size() <= 10 && data.joinCode.matches('^[A-Z0-9]{6,10}$');
+    }
+
+    function isValidSharedItem(data, groupId) {
+      return data.groupId is string && data.groupId == groupId
+        && data.authorId is string && data.authorId == request.auth.uid
+        && data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 80
+        && data.kind in ['note', 'flashcard', 'quiz', 'challenge']
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 140
+        && data.body is string && data.body.size() > 0 && data.body.size() <= 2000;
+    }
+
+    function isValidContentReport(data) {
+      return data.reporterId is string && data.reporterId == request.auth.uid
+        && data.targetType in ['group', 'item', 'user']
+        && data.targetId is string && data.targetId.size() > 0 && data.targetId.size() <= 128
+        && data.reason is string && data.reason.size() >= 5 && data.reason.size() <= 400;
+    }
+
     // Private per-user StudyProfile (owner OR approved linked parent can read; NO list scraping)
     match /users/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isApprovedParentOf(userId));
@@ -254,6 +301,54 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'title', 'subject', 'dueDate']);
 
         allow delete: if isVerified() && isValidId(userId) && isValidId(taskId) && isOwner(userId);
+      }
+
+      // Personal Document Library & AI Notes subcollection
+      match /notes/{noteId} {
+        allow get: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == userId;
+
+        allow create: if isVerified()
+          && isValidId(userId) && isValidId(noteId) && isOwner(userId)
+          && incoming().keys().hasAll(['ownerId', 'title', 'subject', 'gradeBand', 'kind', 'content', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'title', 'subject', 'gradeBand', 'kind', 'content', 'nepaliRecap', 'createdAt', 'updatedAt'])
+          && isValidNote(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerified()
+          && isValidId(userId) && isValidId(noteId) && isOwner(userId)
+          && isValidNote(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'gradeBand', 'kind', 'content', 'nepaliRecap', 'updatedAt']);
+
+        allow delete: if isVerified() && isValidId(userId) && isValidId(noteId) && isOwner(userId);
+      }
+
+      // Subject & Chapter Management subcollection
+      match /subjects/{subjectId} {
+        allow get: if isValidId(userId) && isValidId(subjectId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == userId;
+
+        allow create: if isVerified()
+          && isValidId(userId) && isValidId(subjectId) && isOwner(userId)
+          && incoming().keys().hasAll(['ownerId', 'curriculum', 'gradeBand', 'subject', 'chapterTitle', 'status', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'curriculum', 'gradeBand', 'subject', 'chapterTitle', 'status', 'createdAt', 'updatedAt'])
+          && isValidChapter(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerified()
+          && isValidId(userId) && isValidId(subjectId) && isOwner(userId)
+          && isValidChapter(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['curriculum', 'gradeBand', 'subject', 'chapterTitle', 'status', 'updatedAt']);
+
+        allow delete: if isVerified() && isValidId(userId) && isValidId(subjectId) && isOwner(userId);
       }
     }
 
@@ -369,6 +464,66 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'district', 'gradeBand', 'score', 'xp', 'updatedAt']);
 
       allow delete: if isVerified() && isValidId(entryId) && entryId == request.auth.uid;
+    }
+
+    // Social Learning Study Groups & Teacher-Created Groups (privacy-first)
+    match /studyGroups/{groupId} {
+      allow get: if isVerified() && isValidId(groupId)
+        && (existing().visibility == 'public' || existing().ownerId == request.auth.uid);
+      allow list: if isVerified()
+        && (resource.data.visibility == 'public' || resource.data.ownerId == request.auth.uid);
+
+      allow create: if isVerified()
+        && isValidId(groupId)
+        && incoming().keys().hasAll(['ownerId', 'ownerName', 'ownerRole', 'name', 'subject', 'gradeBand', 'visibility', 'joinCode', 'createdAt'])
+        && incoming().keys().hasOnly(['ownerId', 'ownerName', 'ownerRole', 'name', 'subject', 'gradeBand', 'description', 'visibility', 'joinCode', 'createdAt'])
+        && isValidStudyGroup(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(groupId)
+        && existing().ownerId == request.auth.uid
+        && isValidStudyGroup(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'subject', 'gradeBand', 'description', 'visibility']);
+
+      allow delete: if isVerified() && isValidId(groupId) && existing().ownerId == request.auth.uid;
+
+      // Shared notes, flashcards, quizzes, and challenges inside a group (Master Gate)
+      match /sharedItems/{itemId} {
+        allow get: if isVerified() && isValidId(groupId) && isValidId(itemId)
+          && (get(/databases/$(database)/documents/studyGroups/$(groupId)).data.visibility == 'public'
+              || get(/databases/$(database)/documents/studyGroups/$(groupId)).data.ownerId == request.auth.uid);
+        allow list: if isVerified() && isValidId(groupId)
+          && (get(/databases/$(database)/documents/studyGroups/$(groupId)).data.visibility == 'public'
+              || get(/databases/$(database)/documents/studyGroups/$(groupId)).data.ownerId == request.auth.uid);
+
+        allow create: if isVerified()
+          && isValidId(groupId) && isValidId(itemId)
+          && exists(/databases/$(database)/documents/studyGroups/$(groupId))
+          && (get(/databases/$(database)/documents/studyGroups/$(groupId)).data.visibility == 'public'
+              || get(/databases/$(database)/documents/studyGroups/$(groupId)).data.ownerId == request.auth.uid)
+          && incoming().keys().hasAll(['groupId', 'authorId', 'authorName', 'kind', 'title', 'body', 'createdAt'])
+          && incoming().keys().hasOnly(['groupId', 'authorId', 'authorName', 'kind', 'title', 'body', 'createdAt'])
+          && isValidSharedItem(incoming(), groupId)
+          && incoming().createdAt == request.time;
+
+        allow delete: if isVerified() && isValidId(groupId) && isValidId(itemId)
+          && (existing().authorId == request.auth.uid
+              || get(/databases/$(database)/documents/studyGroups/$(groupId)).data.ownerId == request.auth.uid);
+      }
+    }
+
+    // Write-only moderation reports (no client reads/updates/deletes)
+    match /contentReports/{reportId} {
+      allow read, update, delete: if false;
+      allow create: if isVerified()
+        && isValidId(reportId)
+        && incoming().keys().hasAll(['reporterId', 'targetType', 'targetId', 'reason', 'createdAt'])
+        && incoming().keys().hasOnly(['reporterId', 'targetType', 'targetId', 'reason', 'createdAt'])
+        && isValidContentReport(incoming())
+        && incoming().createdAt == request.time;
     }
   }
 }

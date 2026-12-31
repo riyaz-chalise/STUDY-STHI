@@ -8,24 +8,33 @@ import {
   CalendarDays,
   ClipboardCheck,
   Clock,
+  Compass,
+  FileText,
+  Gift,
   Home,
   Layers,
   LayoutDashboard,
   Lightbulb,
   LogIn,
   Menu,
+  Mic,
   Moon,
   Search,
   Settings,
   Sun,
   Target,
+  Users,
   X,
 } from 'lucide-react';
 import { GradeBand, ThemeMode } from '../types/study';
+import { BrandMark } from './ui/DesignSystem';
 
 export type StudentAppPath =
   | '/app/dashboard'
   | '/app/ai-tutor'
+  | '/app/voice-tutor'
+  | '/app/notes'
+  | '/app/curriculum'
   | '/app/study-packs'
   | '/app/flashcards'
   | '/app/mistake-vault'
@@ -33,6 +42,8 @@ export type StudentAppPath =
   | '/app/question-bank'
   | '/app/labs'
   | '/app/focus'
+  | '/app/community'
+  | '/app/referrals'
   | '/app/progress'
   | '/app/calendar'
   | '/app/settings';
@@ -40,6 +51,9 @@ export type StudentAppPath =
 export const STUDENT_APP_PATHS: StudentAppPath[] = [
   '/app/dashboard',
   '/app/ai-tutor',
+  '/app/voice-tutor',
+  '/app/notes',
+  '/app/curriculum',
   '/app/study-packs',
   '/app/flashcards',
   '/app/mistake-vault',
@@ -47,6 +61,8 @@ export const STUDENT_APP_PATHS: StudentAppPath[] = [
   '/app/question-bank',
   '/app/labs',
   '/app/focus',
+  '/app/community',
+  '/app/referrals',
   '/app/progress',
   '/app/calendar',
   '/app/settings',
@@ -55,6 +71,9 @@ export const STUDENT_APP_PATHS: StudentAppPath[] = [
 export const STUDENT_PAGE_TITLES: Record<StudentAppPath, string> = {
   '/app/dashboard': 'Dashboard',
   '/app/ai-tutor': 'AI Tutor',
+  '/app/voice-tutor': 'Voice & Chat Tutor',
+  '/app/notes': 'Notes & Writing',
+  '/app/curriculum': 'Subjects & Chapters',
   '/app/study-packs': 'Study Packs',
   '/app/flashcards': 'Flashcards',
   '/app/mistake-vault': 'Mistake Vault',
@@ -62,6 +81,8 @@ export const STUDENT_PAGE_TITLES: Record<StudentAppPath, string> = {
   '/app/question-bank': 'Question Bank',
   '/app/labs': 'Interactive Labs',
   '/app/focus': 'Focus Timer',
+  '/app/community': 'Study Groups',
+  '/app/referrals': 'Referrals',
   '/app/progress': 'Progress',
   '/app/calendar': 'Study Calendar',
   '/app/settings': 'Settings',
@@ -69,22 +90,32 @@ export const STUDENT_PAGE_TITLES: Record<StudentAppPath, string> = {
 
 const NAV_GROUPS: { heading: string; items: { path: StudentAppPath; label: string; icon: typeof LayoutDashboard }[] }[] = [
   {
-    heading: 'Study',
+    heading: 'Learn',
     items: [
       { path: '/app/dashboard', label: 'Dashboard', icon: LayoutDashboard },
       { path: '/app/ai-tutor', label: 'AI Tutor', icon: Lightbulb },
+      { path: '/app/voice-tutor', label: 'Voice & Chat', icon: Mic },
+      { path: '/app/notes', label: 'Notes & Writing', icon: FileText },
+      { path: '/app/curriculum', label: 'Curriculum', icon: Compass },
       { path: '/app/study-packs', label: 'Study Packs', icon: BookOpen },
-      { path: '/app/flashcards', label: 'Flashcards', icon: Layers },
-      { path: '/app/mistake-vault', label: 'Mistake Vault', icon: BookMarked },
     ],
   },
   {
     heading: 'Practice',
     items: [
+      { path: '/app/flashcards', label: 'Flashcards', icon: Layers },
+      { path: '/app/mistake-vault', label: 'Mistake Vault', icon: BookMarked },
       { path: '/app/exams', label: 'Mock Exams', icon: ClipboardCheck },
       { path: '/app/question-bank', label: 'Question Bank', icon: Target },
       { path: '/app/labs', label: 'Interactive Labs', icon: Atom },
       { path: '/app/focus', label: 'Focus Timer', icon: Clock },
+    ],
+  },
+  {
+    heading: 'Collaborate & Grow',
+    items: [
+      { path: '/app/community', label: 'Study Groups', icon: Users },
+      { path: '/app/referrals', label: 'Referrals', icon: Gift },
     ],
   },
   {
@@ -167,14 +198,9 @@ export function StudentAppShell({
             e.preventDefault();
             onNavigate('/');
           }}
-          className="inline-flex items-center gap-2 font-display text-base font-extrabold tracking-tight whitespace-nowrap shrink-0"
+          className="shrink-0"
         >
-          <img
-            src="/assets/aistudio/image_5b3e3bce_9112a767.jpg"
-            alt="Study Sathi"
-            className="w-7 h-7 rounded-md bg-white object-contain ring-1 ring-black/10 shrink-0"
-          />
-          <span>Study Sathi</span>
+          <BrandMark size="sm" />
         </a>
         <button
           type="button"

@@ -23,6 +23,14 @@ import {
 } from '../lib/firebase';
 import { ThemeMode } from '../types/study';
 import { AccountRole } from './AuthModal';
+import {
+  BrandMark,
+  Button,
+  FieldLabel,
+  Input,
+  NoticeBanner,
+  SurfaceCard,
+} from './ui/DesignSystem';
 
 export type AuthRoutePath =
   | '/login'
@@ -274,7 +282,7 @@ export function AuthPages({
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8F9FA] dark:bg-[#0B1021] text-[#111827] dark:text-[#F8FAFC]">
+    <div className="min-h-screen flex flex-col bg-[var(--ss-canvas)] text-[var(--ss-ink)]">
       <header className="w-full max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <button
@@ -294,28 +302,22 @@ export function AuthPages({
               e.preventDefault();
               onNavigate('/');
             }}
-            className="inline-flex items-center gap-2 font-display font-bold text-base"
           >
-            <img
-              src="/assets/aistudio/image_5b3e3bce_9112a767.jpg"
-              alt="Study Sathi"
-              className="w-6 h-6 rounded-md bg-white object-contain"
-            />
-            <span>Study Sathi</span>
+            <BrandMark size="sm" />
           </a>
         </div>
         <button
           type="button"
           onClick={onToggleTheme}
           aria-label="Toggle color theme"
-          className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#131A33] cursor-pointer"
+          className="inline-flex items-center justify-center w-9 h-9 rounded-[10px] border border-slate-200 dark:border-white/15 bg-white dark:bg-[#131A33] cursor-pointer"
         >
           {theme === 'night' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
         </button>
       </header>
 
       <main className="flex-1 flex items-center justify-center px-4 py-10">
-        <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-6 sm:p-8 shadow-xs space-y-6">
+        <SurfaceCard padding="lg" className="w-full max-w-md space-y-6">
           {(path === '/login' || path === '/signup') && (
             <>
               <div className="space-y-1">
@@ -374,42 +376,40 @@ export function AuthPages({
               <form onSubmit={(e) => void (path === '/signup' ? handleSignup(e) : handleLogin(e))} className="space-y-3.5">
                 {path === '/signup' && (
                   <div>
-                    <label htmlFor="auth-name" className="block text-xs font-semibold mb-1">Full name</label>
-                    <input
+                    <FieldLabel htmlFor="auth-name">Full name</FieldLabel>
+                    <Input
                       id="auth-name"
                       type="text"
                       required
                       maxLength={80}
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      className="w-full text-sm rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-3.5 py-2.5"
                     />
                   </div>
                 )}
 
                 <div>
-                  <label htmlFor="auth-email" className="block text-xs font-semibold mb-1">Email address</label>
-                  <input
+                  <FieldLabel htmlFor="auth-email">Email address</FieldLabel>
+                  <Input
                     id="auth-email"
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full text-sm rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-3.5 py-2.5"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="auth-password" className="block text-xs font-semibold mb-1">Password</label>
+                  <FieldLabel htmlFor="auth-password">Password</FieldLabel>
                   <div className="relative">
-                    <input
+                    <Input
                       id="auth-password"
                       type={showPassword ? 'text' : 'password'}
                       required
                       minLength={6}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="w-full text-sm rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-3.5 py-2.5 pr-10"
+                      className="pr-10"
                     />
                     <button
                       type="button"
@@ -424,42 +424,35 @@ export function AuthPages({
 
                 {path === '/signup' && (
                   <div>
-                    <label htmlFor="auth-confirm" className="block text-xs font-semibold mb-1">Confirm password</label>
-                    <input
+                    <FieldLabel htmlFor="auth-confirm">Confirm password</FieldLabel>
+                    <Input
                       id="auth-confirm"
                       type="password"
                       required
                       minLength={6}
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="w-full text-sm rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-3.5 py-2.5"
                     />
                   </div>
                 )}
 
-                {error && (
-                  <div className="rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-500/30 p-3 text-xs text-red-700 dark:text-red-300">
-                    {error}
-                  </div>
-                )}
+                {error && <NoticeBanner tone="danger">{error}</NoticeBanner>}
+                {notice && <NoticeBanner tone="success">{notice}</NoticeBanner>}
 
-                {notice && (
-                  <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-500/30 p-3 text-xs text-emerald-800 dark:text-emerald-200">
-                    {notice}
-                  </div>
-                )}
-
-                <button
+                <Button
                   type="submit"
+                  variant="primary"
+                  size="lg"
+                  loading={loading === 'login' || loading === 'signup'}
                   disabled={Boolean(loading)}
-                  className="w-full py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] dark:bg-[#FBBF24] dark:hover:bg-[#F59E0B] text-white dark:text-[#0B1021] text-sm font-semibold cursor-pointer disabled:opacity-60"
+                  className="w-full"
                 >
                   {loading === 'login' || loading === 'signup'
                     ? 'Please wait…'
                     : path === '/signup'
                       ? 'Create Account'
                       : 'Sign In'}
-                </button>
+                </Button>
               </form>
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B7280] dark:text-slate-400">
@@ -633,7 +626,7 @@ export function AuthPages({
               </button>
             </div>
           )}
-        </div>
+        </SurfaceCard>
       </main>
     </div>
   );
