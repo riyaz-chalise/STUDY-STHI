@@ -2074,6 +2074,28 @@ async function startServer() {
       server: { middlewareMode: true, hmr: false, ws: false },
       appType: 'spa',
     });
+    // Vite 8's /@vite/client unconditionally invokes transport.connect(...) even when
+    // hmr/ws are disabled, which logs "WebSocket closed without opened." behind Express.
+    // Keep all Vite client exports intact (updateStyle, createHotContext, injectQuery)
+    // while disabling only the unused HMR WebSocket connection in middlewareMode.
+    app.get('/@vite/client', async (_req, res, next) => {
+      try {
+        const result = await vite.transformRequest('/@vite/client');
+        if (!result?.code) {
+          next();
+          return;
+        }
+        const patched = result.code.replace(
+          /transport\.connect\(createHMRHandler\(handleMessage\)\);/g,
+          '/* HMR WebSocket disabled in Express middlewareMode */',
+        );
+        res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        res.send(patched);
+      } catch {
+        next();
+      }
+    });
     app.use(vite.middlewares);
   } else if (fs.existsSync(distPath)) {
     app.use(express.static(distPath));
