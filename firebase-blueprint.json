@@ -157,85 +157,6 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "displayName", "district", "gradeBand", "score", "xp", "updatedAt"]
-    },
-    "StudyNote": {
-      "title": "StudyNote",
-      "description": "Personal document library entry, AI-generated chapter note, or writing draft owned by a single student.",
-      "type": "object",
-      "properties": {
-        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "title": { "type": "string", "maxLength": 160 },
-        "subject": { "type": "string", "maxLength": 60 },
-        "gradeBand": { "type": "string", "enum": ["1-5", "6-8", "9-10", "11-12"] },
-        "kind": { "type": "string", "enum": ["note", "writing", "summary"] },
-        "content": { "type": "string", "maxLength": 12000 },
-        "nepaliRecap": { "type": "string", "maxLength": 1000 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["ownerId", "title", "subject", "gradeBand", "kind", "content", "createdAt", "updatedAt"]
-    },
-    "CurriculumChapter": {
-      "title": "CurriculumChapter",
-      "description": "Student-managed subject and chapter progress entry.",
-      "type": "object",
-      "properties": {
-        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "curriculum": { "type": "string", "enum": ["nepal-cdc", "see", "neb", "custom"] },
-        "gradeBand": { "type": "string", "enum": ["1-5", "6-8", "9-10", "11-12"] },
-        "subject": { "type": "string", "maxLength": 60 },
-        "chapterTitle": { "type": "string", "maxLength": 140 },
-        "status": { "type": "string", "enum": ["not-started", "in-progress", "completed"] },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["ownerId", "curriculum", "gradeBand", "subject", "chapterTitle", "status", "createdAt", "updatedAt"]
-    },
-    "StudyGroup": {
-      "title": "StudyGroup",
-      "description": "Student or teacher-created social learning group with age-appropriate privacy defaults.",
-      "type": "object",
-      "properties": {
-        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "ownerName": { "type": "string", "maxLength": 80 },
-        "ownerRole": { "type": "string", "enum": ["student", "teacher"] },
-        "name": { "type": "string", "maxLength": 100 },
-        "subject": { "type": "string", "maxLength": 60 },
-        "gradeBand": { "type": "string", "enum": ["1-5", "6-8", "9-10", "11-12"] },
-        "description": { "type": "string", "maxLength": 320 },
-        "visibility": { "type": "string", "enum": ["public", "invite-only"] },
-        "joinCode": { "type": "string", "maxLength": 10, "pattern": "^[A-Z0-9]{6,10}$" },
-        "createdAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["ownerId", "ownerName", "ownerRole", "name", "subject", "gradeBand", "visibility", "joinCode", "createdAt"]
-    },
-    "SharedGroupItem": {
-      "title": "SharedGroupItem",
-      "description": "Shared note, flashcard tip, quiz link, or weekly challenge inside a study group.",
-      "type": "object",
-      "properties": {
-        "groupId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "authorName": { "type": "string", "maxLength": 80 },
-        "kind": { "type": "string", "enum": ["note", "flashcard", "quiz", "challenge"] },
-        "title": { "type": "string", "maxLength": 140 },
-        "body": { "type": "string", "maxLength": 2000 },
-        "createdAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["groupId", "authorId", "authorName", "kind", "title", "body", "createdAt"]
-    },
-    "ContentReport": {
-      "title": "ContentReport",
-      "description": "Write-only moderation report submitted by verified learners.",
-      "type": "object",
-      "properties": {
-        "reporterId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "targetType": { "type": "string", "enum": ["group", "item", "user"] },
-        "targetId": { "type": "string", "maxLength": 128 },
-        "reason": { "type": "string", "maxLength": 400 },
-        "createdAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["reporterId", "targetType", "targetId", "reason", "createdAt"]
     }
   },
   "firestore": {
@@ -278,26 +199,6 @@
     "/sundayLeague/{entryId}": {
       "schema": { "$ref": "#/entities/LeagueScore" },
       "description": "Non-PII opt-in Sunday Live Mock League leaderboard keyed by auth UID."
-    },
-    "/users/{userId}/notes/{noteId}": {
-      "schema": { "$ref": "#/entities/StudyNote" },
-      "description": "Per-user personal document library, AI notes, and writing drafts."
-    },
-    "/users/{userId}/subjects/{subjectId}": {
-      "schema": { "$ref": "#/entities/CurriculumChapter" },
-      "description": "Per-user subject and chapter progress entries."
-    },
-    "/studyGroups/{groupId}": {
-      "schema": { "$ref": "#/entities/StudyGroup" },
-      "description": "Social learning groups and teacher-created study groups."
-    },
-    "/studyGroups/{groupId}/sharedItems/{itemId}": {
-      "schema": { "$ref": "#/entities/SharedGroupItem" },
-      "description": "Shared notes, flashcards, quizzes, and challenges inside a study group."
-    },
-    "/contentReports/{reportId}": {
-      "schema": { "$ref": "#/entities/ContentReport" },
-      "description": "Write-only moderation reports submitted by verified users."
     }
   }
 }
