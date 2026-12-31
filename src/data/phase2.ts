@@ -263,6 +263,8 @@ export const BS_EXAM_DATES: {
   },
 ];
 
+// Zero Fake Content Policy: Never populate fabricated students or rankings.
+// Live opt-in entries come strictly from Firestore `sundayLeague`.
 export const SUNDAY_LEAGUE_LEADERS: {
   rank: number;
   name: string;
@@ -270,14 +272,7 @@ export const SUNDAY_LEAGUE_LEADERS: {
   district: string;
   score: number;
   xp: number;
-}[] = [
-  { rank: 1, name: 'Anisha Gurung', grade: 'Class 10', district: 'Pokhara', score: 98, xp: 4820 },
-  { rank: 2, name: 'Roshan Adhikari', grade: 'Class 10', district: 'Kathmandu', score: 96, xp: 4590 },
-  { rank: 3, name: 'Srijana Lama', grade: 'Class 8', district: 'Nuwakot', score: 95, xp: 4310 },
-  { rank: 4, name: 'Bibek Shrestha', grade: 'Class 12', district: 'Lalitpur', score: 93, xp: 4120 },
-  { rank: 5, name: 'Kriti Poudel', grade: 'Class 9', district: 'Chitwan', score: 92, xp: 3890 },
-  { rank: 6, name: 'Nabin Tamang', grade: 'Class 10', district: 'Kathmandu', score: 90, xp: 3640 },
-];
+}[] = [];
 
 export const CHEMICAL_EQUATIONS: {
   id: string;

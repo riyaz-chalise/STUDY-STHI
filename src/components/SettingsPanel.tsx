@@ -15,6 +15,7 @@ import {
 import { AccountRole } from './AuthModal';
 import { GradeBand, ProgressState } from '../types/study';
 import type { ApiPlan } from './PricingPage';
+import { NotificationPreferencesPanel } from './NotificationPreferencesPanel';
 
 interface SubscriptionSnapshot {
   plan: ApiPlan;
@@ -52,6 +53,7 @@ interface SettingsPanelProps {
     email: string | null;
     emailVerified: boolean;
   } | null;
+  studentUid?: string | null;
   role: AccountRole;
   onChangeRole: (role: AccountRole) => void;
   gradeBand: GradeBand;
@@ -76,6 +78,7 @@ interface SettingsPanelProps {
 
 export function SettingsPanel({
   user,
+  studentUid,
   role,
   onChangeRole,
   gradeBand,
@@ -671,6 +674,8 @@ export function SettingsPanel({
           )}
         </div>
       </section>
+
+      <NotificationPreferencesPanel studentUid={studentUid} />
     </div>
   );
 }

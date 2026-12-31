@@ -122,6 +122,11 @@ export function AuthModal({
     try {
       if (mode === 'reset') {
         await resetPasswordWithEmail(email);
+        void fetch('/api/notifications/events/account', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ eventType: 'user.password_reset_requested', email: email.trim() }),
+        }).catch(() => {});
         setNotice('Password reset link sent! Check your inbox and spam folder.');
       } else if (mode === 'signup') {
         if (!name.trim()) {
@@ -140,9 +145,23 @@ export function AuthModal({
           return;
         }
         await signUpWithEmail(email, password, name);
+        void fetch('/api/notifications/events/account', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            eventType: 'user.registered',
+            email: email.trim(),
+            displayName: name.trim(),
+          }),
+        }).catch(() => {});
         finishSuccess(true);
       } else {
         await signInWithEmail(email, password);
+        void fetch('/api/notifications/events/account', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ eventType: 'user.logged_in', email: email.trim() }),
+        }).catch(() => {});
         finishSuccess(false);
       }
     } catch (err) {

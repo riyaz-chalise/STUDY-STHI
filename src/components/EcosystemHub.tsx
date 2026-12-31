@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertCircle,
   CalendarDays,
@@ -9,25 +9,66 @@ import {
   School,
   Trophy,
 } from 'lucide-react';
-import { BS_EXAM_DATES, SUNDAY_LEAGUE_LEADERS } from '../data/phase2';
+import type { User } from 'firebase/auth';
+import { BS_EXAM_DATES } from '../data/phase2';
+import { loadLeagueLeaderboard } from '../lib/firebase';
 import { ExamPlanResult, GradeBand } from '../types/study';
 import { Mascot } from './Mascot';
 
+interface LeagueRow {
+  id: string;
+  displayName?: string;
+  gradeBand?: string;
+  district?: string;
+  score?: number;
+  xp?: number;
+}
+
 interface EcosystemHubProps {
   gradeBand: GradeBand;
+  xp?: number;
+  bestQuizScore?: number;
+  cloudUser?: User | null;
   leagueRegistered: boolean;
   onToggleLeagueRegister: () => void;
   onEarnXp: (amount: number, topic?: string) => void;
   onOpenTeacherPortal?: () => void;
+  onOpenAuth?: () => void;
 }
 
 export function EcosystemHub({
   gradeBand,
+  cloudUser,
   leagueRegistered,
   onToggleLeagueRegister,
   onEarnXp,
   onOpenTeacherPortal,
+  onOpenAuth,
 }: EcosystemHubProps) {
+  const [leaders, setLeaders] = useState<LeagueRow[]>([]);
+  const [loadingLeaders, setLoadingLeaders] = useState(false);
+
+  useEffect(() => {
+    if (!cloudUser) {
+      setLeaders([]);
+      return;
+    }
+    let active = true;
+    setLoadingLeaders(true);
+    loadLeagueLeaderboard()
+      .then((rows) => {
+        if (active && Array.isArray(rows)) setLeaders(rows as LeagueRow[]);
+      })
+      .catch(() => {
+        if (active) setLeaders([]);
+      })
+      .finally(() => {
+        if (active) setLoadingLeaders(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [cloudUser]);
   const [district, setDistrict] = useState('All Nepal');
   const [selectedExamId, setSelectedExamId] = useState(
     gradeBand === '6-8' ? 'ble' : gradeBand === '11-12' ? 'neb' : 'see',
@@ -40,11 +81,11 @@ export function EcosystemHub({
   const [schoolTopic, setSchoolTopic] = useState('Class 10 Trigonometry Sure-Shot (10 min)');
   const [copiedLink, setCopiedLink] = useState(false);
 
-  const districts = ['All Nepal', 'Kathmandu', 'Nuwakot', 'Pokhara', 'Lalitpur', 'Chitwan'];
+  const districts = ['All Regions', 'Kathmandu', 'Nuwakot', 'Pokhara', 'Lalitpur', 'Chitwan'];
   const filteredLeaders =
-    district === 'All Nepal'
-      ? SUNDAY_LEAGUE_LEADERS
-      : SUNDAY_LEAGUE_LEADERS.filter((l) => l.district === district);
+    district === 'All Regions' || district === 'All Nepal'
+      ? leaders
+      : leaders.filter((l) => l.district === district);
 
   const activeExam = BS_EXAM_DATES.find((e) => e.id === selectedExamId) ?? BS_EXAM_DATES[2];
   const homeworkLink = `https://studysathi.pages.dev/?grade=${gradeBand}&topic=${encodeURIComponent(schoolTopic)}`;
@@ -107,7 +148,7 @@ export function EcosystemHub({
                     Sunday Live Mock League
                   </h3>
                   <p className="text-xs text-[#6B7280] dark:text-slate-400 mt-1">
-                    30-minute national chapter sprint with district leaderboards across Nepal. Sample preview shown below until live Sunday results publish.
+                    Opt-in practice sprint for learners who enjoy friendly revision together. Only real signed-in participants appear here.
                   </p>
                 </div>
 
@@ -120,7 +161,7 @@ export function EcosystemHub({
                       : 'bg-[#111827] dark:bg-[#FBBF24] text-white dark:text-[#0B1021]'
                   }`}
                 >
-                  {leagueRegistered ? 'Seat Reserved' : 'Join Sunday 5 PM'}
+                  {leagueRegistered ? 'Opted In' : 'Opt In to Sprint'}
                 </button>
               </div>
 
@@ -142,37 +183,60 @@ export function EcosystemHub({
                 ))}
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-100 dark:border-white/10 text-[#6B7280] dark:text-slate-400">
-                      <th className="py-2 pr-3 font-medium">Rank</th>
-                      <th className="py-2 px-3 font-medium">Student</th>
-                      <th className="py-2 px-3 font-medium">District</th>
-                      <th className="py-2 pl-3 font-medium text-right">Score / XP</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                    {filteredLeaders.map((entry) => (
-                      <tr key={entry.name}>
-                        <td className="py-2.5 pr-3 font-mono font-bold tabular-nums text-[#2563EB] dark:text-[#FBBF24]">
-                          #{entry.rank}
-                        </td>
-                        <td className="py-2.5 px-3 font-semibold text-[#111827] dark:text-white">
-                          {entry.name}{' '}
-                          <span className="font-normal text-[#6B7280] dark:text-slate-400">· {entry.grade}</span>
-                        </td>
-                        <td className="py-2.5 px-3 text-[#4B5563] dark:text-slate-300">
-                          {entry.district}
-                        </td>
-                        <td className="py-2.5 pl-3 text-right font-mono tabular-nums text-[#111827] dark:text-white">
-                          {entry.score}% · {entry.xp.toLocaleString()} XP
-                        </td>
+              {loadingLeaders ? (
+                <div className="py-8 flex items-center justify-center gap-2 text-xs text-[#6B7280] dark:text-slate-400">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Loading live opt-in entries...
+                </div>
+              ) : filteredLeaders.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-300 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] p-6 text-center space-y-2">
+                  <p className="text-sm font-semibold text-[#111827] dark:text-white">
+                    {cloudUser
+                      ? 'No sprint participants yet.'
+                      : 'Sign in to view live opt-in community sprints.'}
+                  </p>
+                  <p className="text-xs text-[#6B7280] dark:text-slate-400 max-w-md mx-auto leading-relaxed">
+                    We never display fabricated rankings or placeholder students. Your progress matters at your own pace—join only if and when you want to.
+                  </p>
+                  {!cloudUser && onOpenAuth && (
+                    <button
+                      type="button"
+                      onClick={onOpenAuth}
+                      className="mt-2 inline-flex items-center justify-center px-4 py-2 rounded-xl bg-[#2563EB] dark:bg-[#FBBF24] text-white dark:text-[#0B1021] text-xs font-semibold cursor-pointer"
+                    >
+                      Sign In with Google or Email
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-100 dark:border-white/10 text-[#6B7280] dark:text-slate-400">
+                        <th className="py-2 pr-3 font-medium">Student</th>
+                        <th className="py-2 px-3 font-medium">Region</th>
+                        <th className="py-2 pl-3 font-medium text-right">Score / XP</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                      {filteredLeaders.map((entry) => (
+                        <tr key={entry.id}>
+                          <td className="py-2.5 pr-3 font-semibold text-[#111827] dark:text-white">
+                            {entry.displayName || 'Study Sathi Learner'}{' '}
+                            <span className="font-normal text-[#6B7280] dark:text-slate-400">· {entry.gradeBand || gradeBand}</span>
+                          </td>
+                          <td className="py-2.5 px-3 text-[#4B5563] dark:text-slate-300">
+                            {entry.district || 'Community'}
+                          </td>
+                          <td className="py-2.5 pl-3 text-right font-mono tabular-nums text-[#111827] dark:text-white">
+                            {Number(entry.score || 0)}% · {Number(entry.xp || 0).toLocaleString()} XP
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
 

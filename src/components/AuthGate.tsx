@@ -59,6 +59,11 @@ export function AuthGate({
     try {
       if (mode === 'reset') {
         await resetPasswordWithEmail(email);
+        void fetch('/api/notifications/events/account', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ eventType: 'user.password_reset_requested', email: email.trim() }),
+        }).catch(() => {});
         setNotice('Password reset link sent. Check your inbox.');
       } else if (mode === 'signup') {
         if (!name.trim()) {
@@ -77,8 +82,22 @@ export function AuthGate({
           return;
         }
         await signUpWithEmail(email, password, name);
+        void fetch('/api/notifications/events/account', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            eventType: 'user.registered',
+            email: email.trim(),
+            displayName: name.trim(),
+          }),
+        }).catch(() => {});
       } else {
         await signInWithEmail(email, password);
+        void fetch('/api/notifications/events/account', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ eventType: 'user.logged_in', email: email.trim() }),
+        }).catch(() => {});
       }
     } catch (err) {
       setError(formatAuthError(err, 'Email Authentication'));

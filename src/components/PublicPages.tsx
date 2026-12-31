@@ -779,8 +779,6 @@ export function PublicPages({
                 else onNavigate('/app/ai-tutor');
               } else if (action === 'mock') {
                 onNavigate('/app/exams');
-              } else if (action === 'plan') {
-                onNavigate('/app/calendar');
               } else {
                 onNavigate('/app/ai-tutor');
               }

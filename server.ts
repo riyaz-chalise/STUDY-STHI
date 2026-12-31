@@ -4,6 +4,8 @@ import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
 import { GoogleGenAI } from '@google/genai';
+import { registerCommunityRoutes } from './communityRoutes';
+import { dispatchNotificationEvent, registerNotificationRoutes } from './notificationService';
 
 dotenv.config();
 
@@ -49,8 +51,24 @@ function isRateLimited(bucketKey: string, maxRequests: number, windowMs: number)
   return false;
 }
 
+function getGeminiApiKeyPool(): string[] {
+  const pool = [
+    process.env.GEMINI_API_KEY,
+    process.env.API_KEY,
+    process.env.GEMINI_API_KEY1,
+    process.env.GEMINI_API_KEY2,
+    process.env.GEMINI_API_KEY3,
+    process.env.GEMINI_API_KEY_2,
+    process.env.GEMINI_API_KEY_3,
+    ...(process.env.GEMINI_API_KEYS || '').split(','),
+  ]
+    .map((k) => (k || '').trim())
+    .filter(Boolean);
+  return Array.from(new Set(pool));
+}
+
 function getGeminiApiKey(): string {
-  return (process.env.GEMINI_API_KEY || process.env.API_KEY || '').trim();
+  return getGeminiApiKeyPool()[0] || '';
 }
 
 function getAiClient(): GoogleGenAI | null {
@@ -150,6 +168,9 @@ app.get('/sitemap.xml', (req, res) => {
   const lastMod = new Date().toISOString().slice(0, 10);
   const urls = [
     { path: '/', priority: '1.0', freq: 'weekly' },
+    { path: '/community', priority: '0.9', freq: 'daily' },
+    { path: '/events', priority: '0.9', freq: 'weekly' },
+    { path: '/verify', priority: '0.8', freq: 'monthly' },
     { path: '/pricing', priority: '0.9', freq: 'weekly' },
     { path: '/brand', priority: '0.7', freq: 'monthly' },
     { path: '/about', priority: '0.8', freq: 'monthly' },
@@ -1507,10 +1528,13 @@ app.post('/api/admin/login', (req, res) => {
 
   const password = String(req.body?.password || '');
   const envPass = process.env.ADMIN_PASSWORD?.trim();
+  const envAdminKey = process.env.ADMIN_KEY?.trim();
 
   let valid = false;
-  if (envPass) {
-    valid = safeEqualStrings(password, envPass);
+  if (envPass || envAdminKey) {
+    valid =
+      (Boolean(envPass) && safeEqualStrings(password, envPass!)) ||
+      (Boolean(envAdminKey) && safeEqualStrings(password, envAdminKey!));
   } else {
     const rec = readAdminAuthRecord();
     if (!rec) {
@@ -1626,6 +1650,7 @@ app.post('/api/admin/payments/:id/approve', requireAdminAuth, (req, res) => {
     res.status(404).json({ error: 'Payment record not found.' });
     return;
   }
+  const alreadyApproved = sub.status === 'approved';
   const now = new Date().toISOString();
   sub.status = 'approved';
   sub.reviewed_at = now;
@@ -1642,6 +1667,7 @@ app.post('/api/admin/payments/:id/approve', requireAdminAuth, (req, res) => {
 
   // Activate server-authoritative subscription record
   const subs = readSubscriptions();
+  const prevPlanId = subs[sub.user_email]?.planId;
   const planId = mapPlanNameToId(sub.plan_name);
   const cfg = readPlansConfig();
   const planObj = cfg.plans.find((p) => p.id === planId);
@@ -1668,6 +1694,31 @@ app.post('/api/admin/payments/:id/approve', requireAdminAuth, (req, res) => {
     `Approved Rs ${sub.amount_npr} (${sub.transaction_code}) → ${planId} (${isYearly ? 'yearly' : 'monthly'})`,
   );
 
+  if (!alreadyApproved) {
+    void dispatchNotificationEvent({
+      eventType: prevPlanId && prevPlanId !== planId ? 'subscription.upgraded' : 'subscription.activated',
+      idempotencyKey: `payment.approved:${sub.id}`,
+      studentEmail: sub.user_email,
+      subject: `Payment verified — ${sub.plan_name} is now active`,
+      title: `Your ${sub.plan_name} plan is active`,
+      bodyLines: [
+        `We have verified your payment (NPR ${sub.amount_npr}, Ref: ${sub.transaction_code}).`,
+        'Your expanded daily Study Sathi allowances are now active.',
+      ],
+      adminSummaryLines: [`Verified payment from ${sub.user_email} for ${sub.plan_name} (NPR ${sub.amount_npr}).`],
+      metaRows: [
+        { label: 'Plan', value: sub.plan_name },
+        { label: 'Amount', value: `NPR ${sub.amount_npr}` },
+        { label: 'Reference', value: sub.transaction_code },
+        { label: 'Billing Cycle', value: isYearly ? 'Yearly' : 'Monthly' },
+        { label: 'Active Until', value: periodEnd.slice(0, 10) },
+      ],
+      ctaLabel: 'Open My Dashboard',
+      ctaPath: '/dashboard',
+      preferenceCategory: 'essential',
+    });
+  }
+
   res.json({ ok: true, payment: sub, is_pro: true, subscription: subs[sub.user_email] });
 });
 
@@ -1690,6 +1741,25 @@ app.post('/api/admin/payments/:id/reject', requireAdminAuth, (req, res) => {
 
   writePaymentsStore(store);
   appendAudit('admin', 'payment_rejected', sub.user_email, `Rejected ${sub.transaction_code}`);
+  void dispatchNotificationEvent({
+    eventType: 'payment.failed',
+    idempotencyKey: `payment.rejected:${sub.id}`,
+    studentEmail: sub.user_email,
+    subject: 'Payment verification needs attention',
+    title: 'We could not verify your recent payment',
+    bodyLines: [
+      `Your submitted payment reference (${sub.transaction_code}) could not be verified.`,
+      sub.review_note || 'Please double-check your receipt and contact Study Sathi support if needed.',
+    ],
+    metaRows: [
+      { label: 'Plan', value: sub.plan_name },
+      { label: 'Reference', value: sub.transaction_code },
+      { label: 'Note', value: sub.review_note },
+    ],
+    ctaLabel: 'Contact Support',
+    ctaPath: '/contact',
+    preferenceCategory: 'essential',
+  });
   res.json({ ok: true, payment: sub });
 });
 
@@ -1788,6 +1858,24 @@ app.post('/api/subscription/cancel', (req, res) => {
   subs[email] = sub;
   writeJsonAtomic(SUBSCRIPTIONS_FILE, subs);
   appendAudit(email, 'subscription_cancel_requested', email, `Cancelled renewal for ${sub.planId}`);
+  void dispatchNotificationEvent({
+    eventType: 'subscription.cancelled',
+    idempotencyKey: `subscription.cancelled:${email}:${sub.periodEnd}`,
+    studentEmail: email,
+    subject: 'Subscription renewal cancelled',
+    title: 'Your renewal has been cancelled',
+    bodyLines: [
+      'Your paid access will remain active until the end of your current period, after which your account returns to Free Forever.',
+      'All of your notes, saved work, and study progress remain safe.',
+    ],
+    metaRows: [
+      { label: 'Plan', value: sub.planId },
+      { label: 'Current Period Ends', value: sub.periodEnd ? sub.periodEnd.slice(0, 10) : 'End of cycle' },
+    ],
+    ctaLabel: 'View Plan Settings',
+    ctaPath: '/dashboard',
+    preferenceCategory: 'essential',
+  });
   res.json({ ok: true, subscription: sub });
 });
 
@@ -1911,6 +1999,19 @@ app.post('/api/contact', (req, res) => {
     const tmpContact = `${CONTACT_FILE}.${crypto.randomBytes(6).toString('hex')}.tmp`;
     fs.writeFileSync(tmpContact, JSON.stringify(list.slice(0, 500), null, 2), 'utf8');
     fs.renameSync(tmpContact, CONTACT_FILE);
+    void dispatchNotificationEvent({
+      eventType: 'support.created',
+      idempotencyKey: `support.created:${entry.id}`,
+      skipStudent: true,
+      subject: `New support request: ${subject}`,
+      title: `Support request from ${name}`,
+      bodyLines: [message],
+      metaRows: [
+        { label: 'Sender', value: `${name} (${email})` },
+        { label: 'Subject', value: subject },
+      ],
+      preferenceCategory: 'essential',
+    });
     res.status(201).json({ ok: true, id: entry.id });
   } catch (err) {
     console.error('Error in /api/contact:', err);
@@ -1918,19 +2019,31 @@ app.post('/api/contact', (req, res) => {
   }
 });
 
+// Register Study Sathi Community, 2027 Events, Digital Certificates, Announcements & Moderation routes
+registerCommunityRoutes(app, requireAdminAuth);
+// Register centralized Resend Email Automation, In-App Notifications & Preferences routes
+registerNotificationRoutes(app, requireAdminAuth);
+
 // 6. Live API health readiness check (never exposes keys or secrets)
 app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
     aiConfigured: Boolean(getGeminiApiKey()),
+    aiBackupKeysCount: Math.max(0, getGeminiApiKeyPool().length - 1),
     paymentsConfigured: true,
     emailAlertsConfigured: Boolean(process.env.RESEND_API_KEY?.trim() && process.env.ALERT_EMAIL?.trim()),
+    adminKeyConfigured: Boolean(process.env.ADMIN_PASSWORD?.trim() || process.env.ADMIN_KEY?.trim()),
     routes: [
+      { path: '/api/chat/stream', model: 'gemini-helium', role: 'Streaming AI Tutor (SSE)' },
       { path: '/api/study/ask', model: 'gemini-helium', role: 'Hint-First Homework Helper' },
       { path: '/api/study/grade-answer', model: 'gemini-helium', role: 'Handwritten Answer Sheet Checker' },
       { path: '/api/study/generate-quiz', model: 'gemini-helium', role: 'Custom Chapter Mock Generator' },
       { path: '/api/study/podcast', model: 'gemini-3.8-flash-tts', role: 'Nepanglish 2-Host Audio Podcast' },
-      { path: '/api/study/exam-plan', model: 'gemini-helium', role: '30-Day BS Exam Crash Planner' },
+      { path: '/api/study/exam-plan', model: 'gemini-helium', role: '30-Day Exam Crash Planner' },
+      { path: '/api/community/posts', model: 'local-store', role: 'Student Community Discussions & Projects' },
+      { path: '/api/events', model: 'local-store', role: '2027 Student Events & Challenges' },
+      { path: '/api/certificates/verify/:certId', model: 'local-store', role: 'Public Digital Certificate Verification' },
+      { path: '/api/announcements', model: 'local-store', role: 'Official Admin Announcements' },
       { path: '/api/contact', model: 'local-store', role: 'Contact & Support Submissions' },
     ],
     checkedAt: new Date().toISOString(),
@@ -1958,7 +2071,7 @@ async function startServer() {
   if (!isProd) {
     const { createServer } = await import('vite');
     const vite = await createServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, hmr: false, ws: false },
       appType: 'spa',
     });
     app.use(vite.middlewares);

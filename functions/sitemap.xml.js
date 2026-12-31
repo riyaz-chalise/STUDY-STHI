@@ -12,6 +12,9 @@ export async function onRequestGet({ request, env }) {
   const lastMod = new Date().toISOString().slice(0, 10);
   const urls = [
     { path: '/', priority: '1.0', freq: 'weekly' },
+    { path: '/community', priority: '0.8', freq: 'daily' },
+    { path: '/events', priority: '0.8', freq: 'weekly' },
+    { path: '/verify', priority: '0.7', freq: 'monthly' },
     { path: '/pricing', priority: '0.9', freq: 'weekly' },
     { path: '/brand', priority: '0.7', freq: 'monthly' },
     { path: '/about', priority: '0.8', freq: 'monthly' },

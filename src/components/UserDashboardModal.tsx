@@ -184,9 +184,9 @@ export function UserDashboardModal({
                       aria-label={initials || 'Study Sathi'}
                     >
                       <img
-                        src="/assets/aistudio/image_d9e9b9da_bef9b36c.jpg"
+                        src="/assets/aistudio/image_5b3e3bce_9112a767.jpg"
                         alt="Study Sathi logo"
-                        className="w-full h-full object-cover scale-115"
+                        className="w-full h-full object-contain bg-white p-1"
                       />
                     </div>
                   )}

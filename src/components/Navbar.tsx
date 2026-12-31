@@ -17,6 +17,8 @@ const NAV_LINKS: { label: string; section: string; mode?: VibeMode; route?: stri
   { label: 'Studio', section: 'studio', mode: 'student' },
   { label: 'Labs', section: 'explorers', mode: 'student' },
   { label: 'Mocks', section: 'mocks', mode: 'student' },
+  { label: 'Community', section: 'community', route: '/community' },
+  { label: 'Events', section: 'events', route: '/events' },
   { label: 'Pricing', section: 'pricing', route: '/pricing' },
   { label: 'Brand', section: 'brand', route: '/brand' },
   { label: 'Parent', section: 'parent', mode: 'parent' },

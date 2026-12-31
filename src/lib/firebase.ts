@@ -703,3 +703,99 @@ export async function deleteClassAssignment(classId: string, assignmentId: strin
   await deleteDoc(doc(db, 'classes', classId, 'assignments', assignmentId));
 }
 
+// Backward-compatible aliases used by App.tsx
+export const sendVerificationEmailToUser = resendVerificationEmail;
+export const updateUserDisplayName = updateAccountDisplayName;
+
+// Mistake Vault Cloud CRUD (strictly owner-scoped under users/{userId}/mistakes/{mistakeId})
+export interface CloudMistakeInput {
+  id: string;
+  question: string;
+  correctAnswer: string;
+  explanation?: string;
+  subject: string;
+  nextReviewLabel?: string;
+  mastered: boolean;
+}
+
+export async function loadMistakesFromCloud(userId: string): Promise<CloudMistakeInput[]> {
+  try {
+    const q = query(
+      collection(db, 'users', userId, 'mistakes'),
+      where('ownerId', '==', userId),
+      orderBy('createdAt', 'desc'),
+      limit(100),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data() as Record<string, unknown>;
+      return {
+        id: d.id,
+        question: String(data.question || ''),
+        correctAnswer: String(data.correctAnswer || ''),
+        explanation: typeof data.explanation === 'string' ? data.explanation : undefined,
+        subject: String(data.subject || 'General'),
+        nextReviewLabel: typeof data.nextReviewLabel === 'string' ? data.nextReviewLabel : undefined,
+        mastered: Boolean(data.mastered),
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
+export async function createMistakeInCloud(
+  userId: string,
+  item: CloudMistakeInput,
+): Promise<void> {
+  const safeId = item.id.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 120) || `m_${Date.now()}`;
+  const path = `users/${userId}/mistakes/${safeId}`;
+  try {
+    await setDoc(doc(db, 'users', userId, 'mistakes', safeId), {
+      ownerId: userId,
+      question: item.question.slice(0, 400),
+      correctAnswer: item.correctAnswer.slice(0, 300),
+      explanation: (item.explanation || '').slice(0, 400),
+      subject: item.subject.slice(0, 60),
+      nextReviewLabel: (item.nextReviewLabel || 'Tomorrow').slice(0, 40),
+      mastered: Boolean(item.mastered),
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateMistakeInCloud(
+  userId: string,
+  mistakeId: string,
+  patch: { mastered: boolean; nextReviewLabel?: string },
+): Promise<void> {
+  const safeId = mistakeId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 120);
+  if (!safeId) return;
+  const path = `users/${userId}/mistakes/${safeId}`;
+  try {
+    await updateDoc(doc(db, 'users', userId, 'mistakes', safeId), {
+      mastered: Boolean(patch.mastered),
+      ...(patch.nextReviewLabel ? { nextReviewLabel: patch.nextReviewLabel.slice(0, 40) } : {}),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteMistakeInCloud(
+  userId: string,
+  mistakeId: string,
+): Promise<void> {
+  const safeId = mistakeId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 120);
+  if (!safeId) return;
+  const path = `users/${userId}/mistakes/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'users', userId, 'mistakes', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+

@@ -10,6 +10,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import { AdminCommunityEmailPanel } from './AdminCommunityEmailPanel';
 
 interface AdminPaymentRow {
   id: string;
@@ -97,7 +98,7 @@ export function AdminPanelModal({ open, onClose, onPaymentsChanged }: AdminPanel
   const [actionId, setActionId] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewTitle, setPreviewTitle] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<'payments' | 'pro' | 'plans' | 'audit'>('payments');
+  const [activeTab, setActiveTab] = useState<'payments' | 'pro' | 'plans' | 'audit' | 'community'>('payments');
   const [adminPlans, setAdminPlans] = useState<AdminPlanRow[]>([]);
   const [auditRows, setAuditRows] = useState<AuditRow[]>([]);
   const [savingPlanId, setSavingPlanId] = useState<string | null>(null);
@@ -470,6 +471,17 @@ export function AdminPanelModal({ open, onClose, onPaymentsChanged }: AdminPanel
                 >
                   Audit Log ({auditRows.length})
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('community')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                    activeTab === 'community'
+                      ? 'bg-[#111827] dark:bg-[#FBBF24] text-white dark:text-[#0B1021]'
+                      : 'bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/15 text-[#4B5563] dark:text-slate-300'
+                  }`}
+                >
+                  Events, Certs &amp; Email
+                </button>
               </div>
 
               <button
@@ -810,6 +822,8 @@ export function AdminPanelModal({ open, onClose, onPaymentsChanged }: AdminPanel
                   </div>
                 )}
               </div>
+            ) : activeTab === 'community' ? (
+              <AdminCommunityEmailPanel token={token} />
             ) : (
               /* Unlocked Pro Accounts List */
               <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 overflow-hidden">

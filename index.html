@@ -16,9 +16,11 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Study Sathi" />
 
-    <!-- Icons -->
-    <link rel="icon" type="image/jpeg" href="/assets/aistudio/image_d9e9b9da_bef9b36c.jpg" />
-    <link rel="apple-touch-icon" href="/assets/aistudio/image_d9e9b9da_bef9b36c.jpg" />
+    <!-- Icons (Main Study Sathi Logo) -->
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon-64.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 
     <!-- Dynamic Canonical & International Signals (set from active host at runtime) -->
     <script>
@@ -43,11 +45,11 @@
         head.appendChild(ogUrl);
         var ogImg = document.createElement('meta');
         ogImg.setAttribute('property', 'og:image');
-        ogImg.content = window.location.origin + '/pwa-512x512.png';
+        ogImg.content = window.location.origin + '/og-image.jpg';
         head.appendChild(ogImg);
         var twImg = document.createElement('meta');
         twImg.setAttribute('name', 'twitter:image');
-        twImg.content = window.location.origin + '/pwa-512x512.png';
+        twImg.content = window.location.origin + '/og-image.jpg';
         head.appendChild(twImg);
       })();
     </script>

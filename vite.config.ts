@@ -12,12 +12,12 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'apple-touch-icon.png', 'robots.txt', 'sitemap.xml', 'llms.txt'],
+        includeAssets: ['favicon.ico', 'favicon-32.png', 'favicon-64.png', 'apple-touch-icon.png', 'og-image.jpg', 'robots.txt', 'sitemap.xml', 'llms.txt'],
         manifest: {
           id: '/',
-          name: 'Study Sathi — AI Study Studio',
+          name: 'Study Sathi — Student-First AI Study Studio',
           short_name: 'Study Sathi',
-          description: 'Parent-approved, hint-first AI study studio for Nepali students in Classes 1–12 aligned with CDC, BLE, SEE & NEB curricula.',
+          description: 'A welcoming, hint-first AI learning space and student community open to learners worldwide with a Free Forever plan.',
           theme_color: '#0B1021',
           background_color: '#0B1021',
           display: 'standalone',

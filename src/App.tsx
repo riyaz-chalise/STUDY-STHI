@@ -3,8 +3,9 @@ import { MotionConfig } from 'framer-motion';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   Atom,
-  Bell,
+  Award,
   BookOpen,
+  Calendar,
   ClipboardCheck,
   FileText,
   Film,
@@ -14,6 +15,7 @@ import {
   Lightbulb,
   Loader2,
   Menu,
+  MessageSquare,
   Moon,
   PanelLeft,
   Search,
@@ -74,8 +76,26 @@ const EcosystemHub = lazy(() =>
 const AdVideoStudio = lazy(() =>
   import('./components/AdVideoStudio').then((m) => ({ default: m.AdVideoStudio })),
 );
+import { NotificationBell } from './components/NotificationBell';
+
 const AdminPanelModal = lazy(() =>
   import('./components/AdminPanelModal').then((m) => ({ default: m.AdminPanelModal })),
+);
+const CommunityHub = lazy(() =>
+  import('./components/CommunityHub').then((m) => ({ default: m.CommunityHub })),
+);
+const EventsAndCertificatesHub = lazy(() =>
+  import('./components/EventsAndCertificatesHub').then((m) => ({
+    default: m.EventsAndCertificatesHub,
+  })),
+);
+const CertificateVerifyPage = lazy(() =>
+  import('./components/CertificateVerifyPage').then((m) => ({
+    default: m.CertificateVerifyPage,
+  })),
+);
+const StudentIdentityCard = lazy(() =>
+  import('./components/StudentIdentityCard').then((m) => ({ default: m.StudentIdentityCard })),
 );
 import {
   auth,
@@ -109,6 +129,9 @@ type NavTab =
   | 'vault'
   | 'labs'
   | 'league'
+  | 'community'
+  | 'events'
+  | 'achievements'
   | 'reels'
   | 'settings';
 
@@ -123,17 +146,37 @@ const LAST_EMAIL_KEY = 'study-sathi-last-email';
 const PRIVACY_ACK_KEY = 'study-sathi-privacy-ack-v1';
 const SIDEBAR_COLLAPSE_KEY = 'study-sathi-sidebar-collapsed-v1';
 
-type AppView = 'landing' | 'auth' | 'dashboard' | 'info' | 'pricing' | 'brand';
+type AppView =
+  | 'landing'
+  | 'auth'
+  | 'dashboard'
+  | 'info'
+  | 'pricing'
+  | 'brand'
+  | 'community'
+  | 'events'
+  | 'verify';
 
 interface ParsedRoute {
   view: AppView;
   authMode: 'signin' | 'signup';
   infoPage: InfoPageKind;
   canonicalPath: string;
+  certId?: string;
 }
 
 function parsePathname(rawPath: string): ParsedRoute {
   const path = (rawPath || '/').replace(/\/+$/, '') || '/';
+  if (path.startsWith('/verify/')) {
+    const rawCertId = decodeURIComponent(path.slice('/verify/'.length)).trim();
+    return {
+      view: 'verify',
+      authMode: 'signin',
+      infoPage: 'about',
+      canonicalPath: `/verify/${encodeURIComponent(rawCertId)}`,
+      certId: rawCertId,
+    };
+  }
   switch (path) {
     case '/':
       return { view: 'landing', authMode: 'signin', infoPage: 'about', canonicalPath: '/' };
@@ -141,6 +184,12 @@ function parsePathname(rawPath: string): ParsedRoute {
       return { view: 'pricing', authMode: 'signin', infoPage: 'about', canonicalPath: '/pricing' };
     case '/brand':
       return { view: 'brand', authMode: 'signin', infoPage: 'about', canonicalPath: '/brand' };
+    case '/community':
+      return { view: 'community', authMode: 'signin', infoPage: 'about', canonicalPath: '/community' };
+    case '/events':
+      return { view: 'events', authMode: 'signin', infoPage: 'about', canonicalPath: '/events' };
+    case '/verify':
+      return { view: 'verify', authMode: 'signin', infoPage: 'about', canonicalPath: '/verify', certId: '' };
     case '/login':
       return { view: 'auth', authMode: 'signin', infoPage: 'about', canonicalPath: '/login' };
     case '/signup':
@@ -182,6 +231,24 @@ const ROUTE_META: Record<
     title: 'Brand Guidelines & Social Media Kit — Study Sathi',
     description:
       'Official Study Sathi logo lockups, HEX/RGB design tokens, English & Nepali typography, UI primitives, voice guidelines, and social media templates.',
+    indexable: true,
+  },
+  '/community': {
+    title: 'Student Community — Study Sathi',
+    description:
+      'A genuine, welcoming space for students to discuss concepts, share study tips, collaborate in study groups, and showcase real projects.',
+    indexable: true,
+  },
+  '/events': {
+    title: 'Events, Challenges & Certificates — Study Sathi',
+    description:
+      'Register for official Study Sathi learning challenges, submit projects, and view verified digital participation certificates.',
+    indexable: true,
+  },
+  '/verify': {
+    title: 'Verify Digital Certificate — Study Sathi',
+    description:
+      'Publicly verify Study Sathi digital certificates by certificate ID or QR code. Participation certificates are non-accredited.',
     indexable: true,
   },
   '/about': {
@@ -306,6 +373,9 @@ const NAV_ITEMS: { id: NavTab; label: string; group: 'workspace' | 'more'; icon:
   { id: 'vault', label: 'Exam Vault', group: 'workspace', icon: BookOpen },
   { id: 'labs', label: 'Interactive Labs', group: 'workspace', icon: Atom },
   { id: 'league', label: 'League & Planner', group: 'workspace', icon: Trophy },
+  { id: 'community', label: 'Community', group: 'workspace', icon: MessageSquare },
+  { id: 'events', label: 'Events & Certs', group: 'workspace', icon: Calendar },
+  { id: 'achievements', label: 'Identity & Progress', group: 'more', icon: Award },
   { id: 'reels', label: 'Promo Reels', group: 'more', icon: Film },
   { id: 'settings', label: 'Settings', group: 'more', icon: Settings },
 ];
@@ -320,6 +390,9 @@ const TAB_TITLES: Record<NavTab, string> = {
   vault: 'Sure-Shot Exam Vault',
   labs: 'Interactive Labs',
   league: 'Leaderboard & Exam Planner',
+  community: 'Student Community',
+  events: '2027 Events & Certificates',
+  achievements: 'Student Identity & Real Progress',
   reels: 'Social Media Reels',
   settings: 'Settings',
 };
@@ -370,6 +443,7 @@ export default function App() {
 
   const [view, setView] = useState<AppView>(initialRoute.view);
   const [infoPage, setInfoPage] = useState<InfoPageKind>(initialRoute.infoPage);
+  const [verifyCertId, setVerifyCertId] = useState<string>(initialRoute.certId || '');
   const [authGateMode, setAuthGateMode] = useState<'signin' | 'signup'>(initialRoute.authMode);
   const [privacyAck, setPrivacyAck] = useState<boolean>(() => {
     try {
@@ -389,7 +463,6 @@ export default function App() {
     }
   });
   const [searchOpen, setSearchOpen] = useState(false);
-  const [notifOpen, setNotifOpen] = useState(false);
   const [localGuestMode, setLocalGuestMode] = useState(false);
   const [indexedChats, setIndexedChats] = useState<ChatConversation[]>([]);
   const [indexedNotes, setIndexedNotes] = useState<StudyNote[]>([]);
@@ -423,6 +496,9 @@ export default function App() {
     const parsed = parsePathname(path);
     setView(parsed.view);
     setInfoPage(parsed.infoPage);
+    if (parsed.view === 'verify') {
+      setVerifyCertId(parsed.certId || '');
+    }
     if (parsed.view === 'auth') {
       setAuthGateMode(parsed.authMode);
     }
@@ -441,6 +517,9 @@ export default function App() {
       const parsed = parsePathname(window.location.pathname);
       setView(parsed.view);
       setInfoPage(parsed.infoPage);
+      if (parsed.view === 'verify') {
+        setVerifyCertId(parsed.certId || '');
+      }
       if (parsed.view === 'auth') {
         setAuthGateMode(parsed.authMode);
       }
@@ -458,15 +537,21 @@ export default function App() {
           ? '/pricing'
           : view === 'brand'
             ? '/brand'
-            : view === 'auth'
-              ? authGateMode === 'signup'
-                ? '/signup'
-                : '/login'
-              : view === 'dashboard'
-                ? '/dashboard'
-                : infoPage === 'not-found'
-                  ? '/404'
-                  : `/${infoPage}`;
+            : view === 'community'
+              ? '/community'
+              : view === 'events'
+                ? '/events'
+                : view === 'verify'
+                  ? '/verify'
+                  : view === 'auth'
+                    ? authGateMode === 'signup'
+                      ? '/signup'
+                      : '/login'
+                    : view === 'dashboard'
+                      ? '/dashboard'
+                      : infoPage === 'not-found'
+                        ? '/404'
+                        : `/${infoPage}`;
     const meta = ROUTE_META[key] || ROUTE_META['/404'];
     document.title = meta.title;
     setMetaContent('meta[name="description"]', 'content', meta.description);
@@ -597,24 +682,10 @@ export default function App() {
   const [lastSyncedLabel, setLastSyncedLabel] = useState<string | null>(null);
   const hydratedUidRef = useRef<string | null>(null);
   const latestStateRef = useRef({ gradeBand, progress });
-  const notifRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     latestStateRef.current = { gradeBand, progress };
   }, [gradeBand, progress]);
-
-  // Close notification dropdown on outside click
-  useEffect(() => {
-    const onDocClick = (e: MouseEvent) => {
-      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
-        setNotifOpen(false);
-      }
-    };
-    if (notifOpen) {
-      document.addEventListener('mousedown', onDocClick);
-    }
-    return () => document.removeEventListener('mousedown', onDocClick);
-  }, [notifOpen]);
 
   // Persist theme & local data
   useEffect(() => {
@@ -804,7 +875,17 @@ export default function App() {
           try {
             const remoteMistakes = await loadMistakesFromCloud(user.uid);
             if (Array.isArray(remoteMistakes)) {
-              setProgress((prev) => ({ ...prev, mistakeVault: remoteMistakes }));
+              const normalizedMistakes: MistakeItem[] = remoteMistakes.map((m) => ({
+                id: m.id,
+                question: m.question,
+                correctAnswer: m.correctAnswer,
+                explanation: m.explanation || '',
+                subject: m.subject,
+                nextReviewLabel: m.nextReviewLabel || 'Tomorrow',
+                mastered: Boolean(m.mastered),
+                addedAt: Date.now(),
+              }));
+              setProgress((prev) => ({ ...prev, mistakeVault: normalizedMistakes }));
             }
           } catch {
             // Keep local mistakes if subcollection isn't readable yet
@@ -923,7 +1004,7 @@ export default function App() {
     if (inserted) {
       recordActivity('mistake', 'Saved to Mistake Vault', item.subject);
       if (cloudUser?.emailVerified && hydratedUidRef.current === cloudUser.uid) {
-        void createMistakeInCloud(cloudUser, newItem).catch(() => {
+        void createMistakeInCloud(cloudUser.uid, newItem).catch(() => {
           // Local copy remains saved
         });
       }
@@ -940,7 +1021,10 @@ export default function App() {
     }));
     recordActivity('mistake', 'Mistake mastered', 'Marked reviewed in vault');
     if (cloudUser?.emailVerified && hydratedUidRef.current === cloudUser.uid) {
-      void updateMistakeInCloud(cloudUser, id, true, 'Mastered').catch(() => {
+      void updateMistakeInCloud(cloudUser.uid, id, {
+        mastered: true,
+        nextReviewLabel: 'Mastered',
+      }).catch(() => {
         // Local update remains saved
       });
     }
@@ -953,7 +1037,7 @@ export default function App() {
     }));
     recordActivity('mistake', 'Removed mistake item', 'Cleared from Mistake Vault');
     if (cloudUser?.emailVerified && hydratedUidRef.current === cloudUser.uid) {
-      void deleteMistakeInCloud(cloudUser, id).catch(() => {
+      void deleteMistakeInCloud(cloudUser.uid, id).catch(() => {
         // Local removal remains saved
       });
     }
@@ -997,11 +1081,29 @@ export default function App() {
   };
 
   const handleNavigateOverviewTab = (
-    target: 'tutor' | 'checker' | 'packs' | 'mocks' | 'vault' | 'league' | 'settings',
+    target:
+      | 'tutor'
+      | 'checker'
+      | 'packs'
+      | 'mocks'
+      | 'vault'
+      | 'league'
+      | 'settings'
+      | 'flashcards'
+      | 'calendar'
+      | 'mistake-vault',
   ) => {
     if (target === 'checker') {
       setWorkbenchTab('checker');
-      setActiveTab('tutor');
+      setActiveTab('checker');
+      return;
+    }
+    if (target === 'flashcards' || target === 'mistake-vault') {
+      setActiveTab('packs');
+      return;
+    }
+    if (target === 'calendar') {
+      setActiveTab('notes');
       return;
     }
     if (target === 'tutor') {
@@ -1022,14 +1124,14 @@ export default function App() {
 
   const handleUpdateDisplayName = async (nextName: string) => {
     if (!cloudUser) return;
-    await updateUserDisplayName(cloudUser, nextName);
+    await updateUserDisplayName(nextName);
     recordActivity('settings', 'Updated display name', nextName);
     await syncNowToCloud(cloudUser, gradeBand, progress);
   };
 
   const handleResendVerification = async () => {
     if (!cloudUser) return;
-    await sendVerificationEmailToUser(cloudUser);
+    await sendVerificationEmailToUser();
     recordActivity('settings', 'Verification email sent', cloudUser.email || '');
   };
 
@@ -1086,35 +1188,6 @@ export default function App() {
     if (quizHistory.length === 0) return 0;
     return Math.max(...quizHistory.map((q) => q.scorePercent));
   }, [quizHistory]);
-
-  const notifications = useMemo(() => {
-    const items: { id: string; title: string; detail: string; actionTab: NavTab }[] = [];
-    if (cloudUser && !cloudUser.emailVerified) {
-      items.push({
-        id: 'verify-email',
-        title: 'Verify your email address',
-        detail: 'Required before Firestore accepts cloud saves.',
-        actionTab: 'settings',
-      });
-    }
-    if (proStatus.pendingCount > 0) {
-      items.push({
-        id: 'pending-esewa',
-        title: `${proStatus.pendingCount} eSewa payment awaiting review`,
-        detail: 'Billing status updates once verified by admin.',
-        actionTab: 'settings',
-      });
-    }
-    activityLog.slice(0, 4).forEach((evt) => {
-      items.push({
-        id: evt.id,
-        title: evt.title,
-        detail: evt.detail,
-        actionTab: evt.type === 'quiz' ? 'mocks' : evt.type === 'mistake' ? 'packs' : 'overview',
-      });
-    });
-    return items;
-  }, [cloudUser, proStatus.pendingCount, activityLog]);
 
   const displayName =
     cloudUser?.displayName || cloudUser?.email?.split('@')[0] || 'Student';
@@ -1263,6 +1336,82 @@ export default function App() {
     );
   }
 
+  // Public Student Community page
+  if (view === 'community') {
+    return (
+      <MotionConfig reducedMotion="user">
+        <div className="min-h-screen bg-[#F8F9FA] dark:bg-[#0B1021] text-[#111827] dark:text-[#F8FAFC]">
+          <Navbar
+            onOpenTrial={() => navigatePath('/pricing')}
+            onNavigate={handleLandingNavigate}
+            onOpenRoute={(path) => navigatePath(path)}
+            accountName={cloudUser ? displayName : localGuestMode ? 'Local' : null}
+            isPro={proStatus.isPro}
+            onOpenAuth={(mode) => openAuthPage(mode)}
+            onOpenDashboard={() => {
+              setActiveTab('community');
+              navigatePath('/dashboard');
+            }}
+          />
+          <main className="max-w-[1160px] mx-auto px-4 sm:px-6 py-8">
+            <Suspense fallback={<PanelLoadingFallback />}>
+              <CommunityHub
+                studentUid={cloudUser?.uid}
+                defaultDisplayName={displayName}
+                onNavigateEvents={() => navigatePath('/events')}
+              />
+            </Suspense>
+          </main>
+        </div>
+      </MotionConfig>
+    );
+  }
+
+  // Public Events & Certificates page
+  if (view === 'events') {
+    return (
+      <MotionConfig reducedMotion="user">
+        <div className="min-h-screen bg-[#F8F9FA] dark:bg-[#0B1021] text-[#111827] dark:text-[#F8FAFC]">
+          <Navbar
+            onOpenTrial={() => navigatePath('/pricing')}
+            onNavigate={handleLandingNavigate}
+            onOpenRoute={(path) => navigatePath(path)}
+            accountName={cloudUser ? displayName : localGuestMode ? 'Local' : null}
+            isPro={proStatus.isPro}
+            onOpenAuth={(mode) => openAuthPage(mode)}
+            onOpenDashboard={() => {
+              setActiveTab('events');
+              navigatePath('/dashboard');
+            }}
+          />
+          <main className="max-w-[1160px] mx-auto px-4 sm:px-6 py-8">
+            <Suspense fallback={<PanelLoadingFallback />}>
+              <EventsAndCertificatesHub
+                studentUid={cloudUser?.uid}
+                defaultDisplayName={cloudUser?.displayName || ''}
+                defaultGradeBand={gradeBand}
+                onOpenVerify={(certId) =>
+                  navigatePath(certId ? `/verify/${encodeURIComponent(certId)}` : '/verify')
+                }
+              />
+            </Suspense>
+          </main>
+        </div>
+      </MotionConfig>
+    );
+  }
+
+  // Public Certificate Verification page
+  if (view === 'verify') {
+    return (
+      <MotionConfig reducedMotion="user">
+        <Suspense fallback={<div className="min-h-screen bg-[#F8F9FA] dark:bg-[#0B1021] flex items-center justify-center"><Loader2 className="w-6 h-6 animate-spin text-[#2563EB] dark:text-[#FBBF24]" /></div>}>
+          <CertificateVerifyPage initialCertId={verifyCertId} onNavigate={navigatePath} />
+        </Suspense>
+      </MotionConfig>
+    );
+  }
+
   // Public trust, info, legal, and 404 pages
   if (view === 'info') {
     return (
@@ -1387,6 +1536,27 @@ export default function App() {
                   className="hover:text-[#111827] dark:hover:text-white cursor-pointer"
                 >
                   Pricing
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigatePath('/community')}
+                  className="hover:text-[#111827] dark:hover:text-white cursor-pointer"
+                >
+                  Community
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigatePath('/events')}
+                  className="hover:text-[#111827] dark:hover:text-white cursor-pointer"
+                >
+                  Events
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigatePath('/verify')}
+                  className="hover:text-[#111827] dark:hover:text-white cursor-pointer"
+                >
+                  Verify Certificate
                 </button>
                 <button
                   type="button"
@@ -1684,55 +1854,11 @@ export default function App() {
                 <span className="hidden sm:inline">Search</span>
                 <kbd className="hidden md:inline font-mono text-[10px] px-1 py-0.5 rounded bg-slate-100 dark:bg-white/10">⌘K</kbd>
               </button>
-              {/* Real Notifications Dropdown */}
-              <div className="relative" ref={notifRef}>
-                <button
-                  type="button"
-                  onClick={() => setNotifOpen((o) => !o)}
-                  aria-label="Notifications"
-                  aria-expanded={notifOpen}
-                  className="relative p-2 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#131A33] text-[#374151] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer"
-                >
-                  <Bell className="w-4 h-4" />
-                  {((cloudUser && !cloudUser.emailVerified) || proStatus.pendingCount > 0) && (
-                    <span className="w-2 h-2 rounded-full bg-[#DC2626] absolute top-1.5 right-1.5" />
-                  )}
-                </button>
-
-                {notifOpen && (
-                  <div className="absolute right-0 mt-2 w-80 max-w-[90vw] rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 shadow-xl p-3 space-y-2 z-40">
-                    <div className="px-1.5 text-xs font-bold text-[#111827] dark:text-white">
-                      Notifications
-                    </div>
-                    {notifications.length === 0 ? (
-                      <div className="px-1.5 py-6 text-center text-xs text-[#6B7280] dark:text-slate-400">
-                        No new notifications.
-                      </div>
-                    ) : (
-                      <div className="divide-y divide-slate-100 dark:divide-white/5">
-                        {notifications.map((n) => (
-                          <button
-                            key={n.id}
-                            type="button"
-                            onClick={() => {
-                              setNotifOpen(false);
-                              selectTab(n.actionTab);
-                            }}
-                            className="w-full text-left px-1.5 py-2.5 hover:bg-slate-50 dark:hover:bg-white/5 rounded-lg cursor-pointer"
-                          >
-                            <div className="text-xs font-semibold text-[#111827] dark:text-white truncate">
-                              {n.title}
-                            </div>
-                            <div className="text-[11px] text-[#6B7280] dark:text-slate-400 truncate mt-0.5">
-                              {n.detail}
-                            </div>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
+              <NotificationBell
+                studentUid={cloudUser?.uid}
+                onNavigate={navigatePath}
+                onOpenPreferences={() => selectTab('settings')}
+              />
 
               <button
                 type="button"
@@ -1893,6 +2019,40 @@ export default function App() {
               </Suspense>
             )}
 
+            {activeTab === 'community' && (
+              <Suspense fallback={<PanelLoadingFallback />}>
+                <CommunityHub
+                  studentUid={cloudUser?.uid}
+                  defaultDisplayName={displayName}
+                  onNavigateEvents={() => selectTab('events')}
+                />
+              </Suspense>
+            )}
+
+            {activeTab === 'events' && (
+              <Suspense fallback={<PanelLoadingFallback />}>
+                <EventsAndCertificatesHub
+                  studentUid={cloudUser?.uid}
+                  defaultDisplayName={cloudUser?.displayName || ''}
+                  defaultGradeBand={gradeBand}
+                  onOpenVerify={(certId) =>
+                    navigatePath(certId ? `/verify/${encodeURIComponent(certId)}` : '/verify')
+                  }
+                />
+              </Suspense>
+            )}
+
+            {activeTab === 'achievements' && (
+              <Suspense fallback={<PanelLoadingFallback />}>
+                <StudentIdentityCard
+                  studentUid={cloudUser?.uid}
+                  defaultDisplayName={displayName}
+                  completedQuizzes={progress.completedQuizzes}
+                  notesCount={indexedNotes.length}
+                />
+              </Suspense>
+            )}
+
             {activeTab === 'reels' && (
               <Suspense fallback={<PanelLoadingFallback />}>
                 <AdVideoStudio />
@@ -1910,6 +2070,7 @@ export default function App() {
                       }
                     : null
                 }
+                studentUid={cloudUser?.uid}
                 role={accountRole}
                 onChangeRole={handleChangeAccountRole}
                 gradeBand={gradeBand}
