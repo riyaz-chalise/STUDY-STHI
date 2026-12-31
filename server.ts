@@ -130,7 +130,7 @@ function splitKeyList(raw?: string): string[] {
 
 function discoverGeminiKeys(): string[] {
   const orderedNames = Object.keys(process.env)
-    .filter((name) => /^(GEMINI|GOOGLE)(?:_API)?_KEYS?(?:_[A-Z0-9]+)?$/i.test(name))
+    .filter((name) => /^(GEMINI|GOOGLE)(?:_API)?_KEYS?(?:_?[0-9]+|_[A-Z0-9]+)?$/i.test(name))
     .sort((a, b) => {
       const rank = (n: string) => {
         const up = n.toUpperCase();
@@ -843,7 +843,7 @@ interface UserEntitlement {
 
 interface AuditLogEntry {
   id: string;
-  action: 'admin_setup' | 'admin_login' | 'payment_approved' | 'payment_rejected';
+  action: 'admin_setup' | 'admin_login' | 'payment_approved' | 'payment_rejected' | 'contact_deleted';
   target: string;
   note: string;
   created_at: string;
@@ -1405,6 +1405,292 @@ app.post('/api/admin/payments/:id/reject', requireAdminAuth, (req, res) => {
 app.get('/api/admin/audit', requireAdminAuth, (_req, res) => {
   const store = readPaymentsStore();
   res.json({ logs: store.audit_logs.slice(0, 100) });
+});
+
+const CONTACTS_FILE = path.resolve(DATA_DIR, 'contacts.json');
+const contactLimiter = createIpRateLimiter(
+  5,
+  15 * 60 * 1000,
+  'Too many messages sent. Please wait 15 minutes before trying again.',
+);
+
+interface ContactMessageRecord {
+  id: string;
+  name: string;
+  email: string;
+  subject: string;
+  message: string;
+  created_at: string;
+}
+
+app.post('/api/contact', contactLimiter, async (req, res) => {
+  try {
+    const name = String(req.body?.name || '').trim();
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const subject = String(req.body?.subject || 'General Question').trim().slice(0, 120);
+    const message = String(req.body?.message || '').trim();
+
+    if (name.length < 2 || name.length > 80) {
+      res.status(400).json({ error: 'Please enter your name (2–80 characters).' });
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 160) {
+      res.status(400).json({ error: 'Please enter a valid email address.' });
+      return;
+    }
+    if (message.length < 10 || message.length > 2000) {
+      res.status(400).json({ error: 'Please enter a message between 10 and 2,000 characters.' });
+      return;
+    }
+
+    ensureStorageDirs();
+    let records: ContactMessageRecord[] = [];
+    try {
+      if (fs.existsSync(CONTACTS_FILE)) {
+        const parsed = JSON.parse(fs.readFileSync(CONTACTS_FILE, 'utf8'));
+        if (Array.isArray(parsed)) records = parsed;
+      }
+    } catch {
+      records = [];
+    }
+
+    const record: ContactMessageRecord = {
+      id: crypto.randomUUID(),
+      name,
+      email,
+      subject,
+      message,
+      created_at: new Date().toISOString(),
+    };
+    records.unshift(record);
+    if (records.length > 1000) records = records.slice(0, 1000);
+
+    const tmpFile = `${CONTACTS_FILE}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(records, null, 2), 'utf8');
+    fs.renameSync(tmpFile, CONTACTS_FILE);
+
+    const resendKey = process.env.RESEND_API_KEY?.trim();
+    const recipient = (process.env.ALERT_EMAIL || DEFAULT_ALERT_EMAIL).trim();
+    const fromEmail = process.env.EMAIL_FROM?.trim() || 'Study Sathi <onboarding@resend.dev>';
+    if (resendKey) {
+      void fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: fromEmail,
+          to: [recipient],
+          reply_to: email,
+          subject: `[Study Sathi Contact] ${subject} — ${name}`,
+          text: `From: ${name} <${email}>\nTopic: ${subject}\nTime: ${record.created_at}\n\n${message}`,
+        }),
+      }).catch(() => {
+        // Non-fatal: message is already persisted on disk
+      });
+    }
+
+    res.status(201).json({ ok: true, id: record.id });
+  } catch (err) {
+    console.error('Error in /api/contact:', err);
+    res.status(500).json({ error: 'Could not save your message right now. Please try again.' });
+  }
+});
+
+// Admin: Read submitted contact/support messages
+app.get('/api/admin/contacts', requireAdminAuth, (_req, res) => {
+  ensureStorageDirs();
+  try {
+    if (!fs.existsSync(CONTACTS_FILE)) {
+      res.json({ contacts: [] });
+      return;
+    }
+    const parsed = JSON.parse(fs.readFileSync(CONTACTS_FILE, 'utf8'));
+    res.json({ contacts: Array.isArray(parsed) ? parsed : [] });
+  } catch {
+    res.json({ contacts: [] });
+  }
+});
+
+// Admin: Mark a contact message resolved/open
+app.post('/api/admin/contacts/:id/resolve', requireAdminAuth, (req, res) => {
+  const id = String(req.params.id || '');
+  if (!/^[a-f0-9-]{36}$/i.test(id)) {
+    res.status(400).json({ error: 'Invalid contact message ID.' });
+    return;
+  }
+  ensureStorageDirs();
+  try {
+    if (!fs.existsSync(CONTACTS_FILE)) {
+      res.status(404).json({ error: 'Contact message not found.' });
+      return;
+    }
+    const parsed = JSON.parse(fs.readFileSync(CONTACTS_FILE, 'utf8'));
+    if (!Array.isArray(parsed)) {
+      res.status(404).json({ error: 'Contact message not found.' });
+      return;
+    }
+    const target = parsed.find((item: { id?: string }) => item.id === id);
+    if (!target) {
+      res.status(404).json({ error: 'Contact message not found.' });
+      return;
+    }
+    target.resolved = req.body?.resolved !== false;
+    target.resolved_at = target.resolved ? new Date().toISOString() : null;
+    const tmpFile = `${CONTACTS_FILE}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(parsed, null, 2), 'utf8');
+    fs.renameSync(tmpFile, CONTACTS_FILE);
+    res.json({ ok: true, contact: target });
+  } catch (err) {
+    console.error('Error in /api/admin/contacts/:id/resolve:', err);
+    res.status(500).json({ error: 'Could not update contact message.' });
+  }
+});
+
+// Admin: Delete a contact message (atomic write + audit log)
+app.delete('/api/admin/contacts/:id', requireAdminAuth, (req, res) => {
+  const id = String(req.params.id || '');
+  if (!/^[a-f0-9-]{36}$/i.test(id)) {
+    res.status(400).json({ error: 'Invalid contact message ID.' });
+    return;
+  }
+  ensureStorageDirs();
+  try {
+    if (!fs.existsSync(CONTACTS_FILE)) {
+      res.status(404).json({ error: 'Contact message not found.' });
+      return;
+    }
+    const parsed = JSON.parse(fs.readFileSync(CONTACTS_FILE, 'utf8'));
+    if (!Array.isArray(parsed)) {
+      res.status(404).json({ error: 'Contact message not found.' });
+      return;
+    }
+    const idx = parsed.findIndex((item: { id?: string }) => item.id === id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Contact message not found.' });
+      return;
+    }
+    const [removed] = parsed.splice(idx, 1);
+    const tmpFile = `${CONTACTS_FILE}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(parsed, null, 2), 'utf8');
+    fs.renameSync(tmpFile, CONTACTS_FILE);
+
+    const store = readPaymentsStore();
+    appendAuditLog(
+      store,
+      'contact_deleted',
+      removed?.email || id,
+      `Deleted support inquiry: ${String(removed?.subject || 'Message').slice(0, 80)}`,
+    );
+    writePaymentsStore(store);
+
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Error in DELETE /api/admin/contacts/:id:', err);
+    res.status(500).json({ error: 'Could not delete contact message.' });
+  }
+});
+
+// Admin: Real Pro entitlements & billing accounts directory (strictly from persisted records)
+app.get('/api/admin/users', requireAdminAuth, (_req, res) => {
+  const store = readPaymentsStore();
+  const map = new Map<
+    string,
+    {
+      email: string;
+      isPro: boolean;
+      proPlan: string | null;
+      updatedAt: string;
+      totalSubmissions: number;
+      approvedCount: number;
+      pendingCount: number;
+      totalPaidNpr: number;
+      lastSubmittedAt: string | null;
+    }
+  >();
+
+  for (const [email, ent] of Object.entries(store.users)) {
+    map.set(email, {
+      email,
+      isPro: Boolean(ent.is_pro),
+      proPlan: ent.pro_plan ?? null,
+      updatedAt: ent.updated_at,
+      totalSubmissions: 0,
+      approvedCount: 0,
+      pendingCount: 0,
+      totalPaidNpr: 0,
+      lastSubmittedAt: null,
+    });
+  }
+
+  for (const sub of store.payment_submissions) {
+    const email = sub.user_email;
+    const existing = map.get(email) || {
+      email,
+      isPro: false,
+      proPlan: null,
+      updatedAt: sub.created_at,
+      totalSubmissions: 0,
+      approvedCount: 0,
+      pendingCount: 0,
+      totalPaidNpr: 0,
+      lastSubmittedAt: null,
+    };
+    existing.totalSubmissions += 1;
+    if (sub.status === 'approved') {
+      existing.approvedCount += 1;
+      existing.totalPaidNpr += Number(sub.amount_npr) || 0;
+    } else if (sub.status === 'pending') {
+      existing.pendingCount += 1;
+    }
+    if (!existing.lastSubmittedAt || sub.created_at > existing.lastSubmittedAt) {
+      existing.lastSubmittedAt = sub.created_at;
+    }
+    map.set(email, existing);
+  }
+
+  const users = Array.from(map.values()).sort((a, b) =>
+    (b.lastSubmittedAt || b.updatedAt).localeCompare(a.lastSubmittedAt || a.updatedAt),
+  );
+  res.json({ users });
+});
+
+// Admin: Real server-derived statistics (strictly from persisted records, zero fake data)
+app.get('/api/admin/stats', requireAdminAuth, (_req, res) => {
+  const store = readPaymentsStore();
+  let openContacts = 0;
+  let totalContacts = 0;
+  try {
+    if (fs.existsSync(CONTACTS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(CONTACTS_FILE, 'utf8'));
+      if (Array.isArray(parsed)) {
+        totalContacts = parsed.length;
+        openContacts = parsed.filter((c: { resolved?: boolean }) => !c.resolved).length;
+      }
+    }
+  } catch {
+    // Ignore unreadable file
+  }
+  const pendingPayments = store.payment_submissions.filter((p) => p.status === 'pending').length;
+  const approvedPayments = store.payment_submissions.filter((p) => p.status === 'approved');
+  const rejectedPayments = store.payment_submissions.filter((p) => p.status === 'rejected').length;
+  const verifiedRevenueNpr = approvedPayments.reduce((sum, p) => sum + (Number(p.amount_npr) || 0), 0);
+  const activeProUsers = Object.values(store.users).filter((u) => u.is_pro).length;
+
+  res.json({
+    pendingPayments,
+    approvedPayments: approvedPayments.length,
+    rejectedPayments,
+    verifiedRevenueNpr,
+    activeProUsers,
+    openContacts,
+    totalContacts,
+    auditLogCount: store.audit_logs.length,
+    aiPool: getAiPoolTelemetry(),
+    emailAlertsConfigured: Boolean(process.env.RESEND_API_KEY?.trim()),
+    alertEmail: process.env.ALERT_EMAIL?.trim() || DEFAULT_ALERT_EMAIL,
+  });
 });
 
 // 6. Live API health readiness check (never exposes keys)

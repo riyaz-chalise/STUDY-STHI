@@ -363,9 +363,19 @@ export function InfoPages({ page, theme, onToggleTheme, onNavigate }: InfoPagesP
               </form>
             )}
 
-            <div className="flex items-center gap-2 text-xs text-[#6B7280] dark:text-slate-400">
-              <Mail className="w-4 h-4" />
-              <span>Messages submitted above are validated and rate-limited server-side.</span>
+            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[#6B7280] dark:text-slate-400">
+              <div className="flex items-center gap-2">
+                <Mail className="w-4 h-4 shrink-0" />
+                <span>Messages submitted above are validated and rate-limited server-side.</span>
+              </div>
+              <a
+                href="https://wa.me/9779803800080?text=Namaste%20Study%20Sathi%2C%20I%20have%20a%20question."
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[#059669] dark:text-[#10B981] hover:underline whitespace-nowrap"
+              >
+                WhatsApp Support: 9803800080
+              </a>
             </div>
           </article>
         )}
@@ -481,6 +491,14 @@ export function InfoPages({ page, theme, onToggleTheme, onNavigate }: InfoPagesP
             <button type="button" onClick={() => onNavigate('/contact')} className="hover:underline cursor-pointer">Contact</button>
             <button type="button" onClick={() => onNavigate('/privacy')} className="hover:underline cursor-pointer">Privacy</button>
             <button type="button" onClick={() => onNavigate('/terms')} className="hover:underline cursor-pointer">Terms</button>
+            <a
+              href="https://wa.me/9779803800080?text=Namaste%20Study%20Sathi%2C%20I%20have%20a%20question."
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-[#059669] dark:text-[#10B981] hover:underline whitespace-nowrap"
+            >
+              WhatsApp: 9803800080
+            </a>
           </div>
         </div>
       </footer>

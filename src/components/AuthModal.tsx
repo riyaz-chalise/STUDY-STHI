@@ -9,6 +9,8 @@ import {
   signUpWithEmail,
 } from '../lib/firebase';
 
+export type AccountRole = 'student' | 'parent' | 'teacher';
+
 interface AuthModalProps {
   open: boolean;
   onClose: () => void;

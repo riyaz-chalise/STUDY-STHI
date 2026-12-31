@@ -42,8 +42,9 @@ interface OverviewPanelProps {
   quizHistory: QuizAttempt[];
   activityLog: ActivityEvent[];
   pendingPaymentsCount: number;
+  tasks?: { id: string; title: string; subject: string; dueDate: string; completed: boolean }[];
   onResendVerification: () => Promise<void>;
-  onNavigateTab: (tab: 'tutor' | 'checker' | 'packs' | 'mocks' | 'vault' | 'league' | 'settings') => void;
+  onNavigateTab: (tab: 'tutor' | 'checker' | 'packs' | 'mocks' | 'vault' | 'league' | 'settings' | 'flashcards' | 'calendar' | 'mistake-vault') => void;
   onOpenFocusTimer: () => void;
   onOpenAuth: () => void;
 }
@@ -73,6 +74,7 @@ export function OverviewPanel({
   quizHistory,
   activityLog,
   pendingPaymentsCount,
+  tasks = [],
   onResendVerification,
   onNavigateTab,
   onOpenFocusTimer,
@@ -84,6 +86,9 @@ export function OverviewPanel({
     quizHistory.length > 0
       ? Math.round(quizHistory.reduce((sum, q) => sum + q.scorePercent, 0) / quizHistory.length)
       : 0;
+  const openTasks = tasks
+    .filter((t) => !t.completed)
+    .sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999'));
 
   return (
     <div className="space-y-6">
@@ -382,30 +387,73 @@ export function OverviewPanel({
         </div>
 
         <div className="lg:col-span-6 rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-6 space-y-4">
-          <h2 className="font-display text-base font-bold text-[#111827] dark:text-white">
-            Quick Actions
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {[
-              { id: 'tutor' as const, label: 'Ask Homework Doubt', desc: 'Hint-first EN / Nepali tutor' },
-              { id: 'checker' as const, label: 'Grade Written Answer', desc: 'BLE, SEE & NEB rubric check' },
-              { id: 'mocks' as const, label: 'Start Mock Quiz', desc: 'Track real score history' },
-              { id: 'settings' as const, label: 'Account & Focus Lock', desc: 'PIN, grade band & billing' },
-            ].map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onNavigateTab(item.id)}
-                className="group text-left rounded-xl bg-[#F8F9FA] dark:bg-[#0B1021] border border-slate-200/80 dark:border-white/10 hover:border-[#2563EB] dark:hover:border-[#FBBF24] p-3.5 transition-colors cursor-pointer flex items-start justify-between gap-2"
-              >
-                <div>
-                  <div className="text-xs font-bold text-[#111827] dark:text-white">{item.label}</div>
-                  <div className="text-[11px] text-[#6B7280] dark:text-slate-400 mt-0.5">{item.desc}</div>
-                </div>
-                <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#2563EB] dark:group-hover:text-[#FBBF24] shrink-0 mt-0.5" />
-              </button>
-            ))}
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-base font-bold text-[#111827] dark:text-white">
+              Today’s Learning Plan &amp; Deadlines
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('calendar')}
+              className="text-xs font-semibold text-[#2563EB] dark:text-[#FBBF24] hover:underline cursor-pointer"
+            >
+              Open Calendar →
+            </button>
           </div>
+          {openTasks.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-200 dark:border-white/15 py-7 px-4 text-center text-xs text-[#6B7280] dark:text-slate-400 space-y-2">
+              <p>No upcoming deadlines or study tasks scheduled yet.</p>
+              <button
+                type="button"
+                onClick={() => onNavigateTab('calendar')}
+                className="px-3.5 py-2 rounded-lg bg-[#111827] dark:bg-[#FBBF24] text-white dark:text-[#0B1021] font-semibold cursor-pointer"
+              >
+                Add First Task
+              </button>
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100 dark:divide-white/5">
+              {openTasks.slice(0, 4).map((t) => (
+                <div key={t.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-[#111827] dark:text-white truncate">{t.title}</div>
+                    <div className="text-[11px] text-[#6B7280] dark:text-slate-400">{t.subject}</div>
+                  </div>
+                  <span className="font-mono text-[11px] text-[#6B7280] dark:text-slate-400 whitespace-nowrap shrink-0">
+                    {t.dueDate || 'No date'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Continue Learning & Quick Access */}
+      <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-6 space-y-4">
+        <h2 className="font-display text-base font-bold text-[#111827] dark:text-white">
+          Continue Learning
+        </h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          {[
+            { id: 'tutor' as const, label: 'AI Tutor', desc: 'Hint-first EN / Nepali help' },
+            { id: 'packs' as const, label: 'Study Packs', desc: 'Chapter notes & offline mode' },
+            { id: 'flashcards' as const, label: 'Flashcards', desc: 'Quick recall practice' },
+            { id: 'mocks' as const, label: 'Mock Exams', desc: 'Timed BLE, SEE & NEB tests' },
+            { id: 'mistake-vault' as const, label: 'Mistake Vault', desc: 'Review wrong answers' },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onNavigateTab(item.id)}
+              className="group text-left rounded-xl bg-[#F8F9FA] dark:bg-[#0B1021] border border-slate-200/80 dark:border-white/10 hover:border-[#2563EB] dark:hover:border-[#FBBF24] p-3.5 transition-colors cursor-pointer flex items-start justify-between gap-2"
+            >
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-[#111827] dark:text-white">{item.label}</div>
+                <div className="text-[11px] text-[#6B7280] dark:text-slate-400 mt-0.5">{item.desc}</div>
+              </div>
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#2563EB] dark:group-hover:text-[#FBBF24] shrink-0 mt-0.5" />
+            </button>
+          ))}
         </div>
       </div>
     </div>

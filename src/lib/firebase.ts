@@ -2,6 +2,8 @@ import { initializeApp } from 'firebase/app';
 import {
   FacebookAuthProvider,
   GoogleAuthProvider,
+  applyActionCode,
+  confirmPasswordReset,
   createUserWithEmailAndPassword,
   deleteUser,
   getAuth,
@@ -29,6 +31,7 @@ import {
   orderBy,
   query,
   where,
+  or,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { GradeBand, ProgressState } from '../types/study';
@@ -264,6 +267,7 @@ export async function saveStudyProfileToCloud(
   user: User,
   gradeBand: GradeBand,
   progress: ProgressState,
+  role?: 'student' | 'parent' | 'teacher',
 ) {
   const path = `users/${user.uid}`;
   const docRef = doc(db, 'users', user.uid);
@@ -273,6 +277,7 @@ export async function saveStudyProfileToCloud(
   const payload = {
     ownerId: user.uid,
     displayName: (user.displayName || 'Study Sathi Student').slice(0, 80),
+    ...(role && ['student', 'parent', 'teacher'].includes(role) ? { role } : {}),
     gradeBand,
     xp: Math.max(0, Math.min(1000000, Math.round(progress.xp))),
     streakDays: Math.max(0, Math.min(3650, Math.round(progress.streakDays))),
@@ -358,3 +363,343 @@ export async function loadLeagueLeaderboard() {
     handleFirestoreError(error, OperationType.LIST, path);
   }
 }
+
+export async function confirmPasswordResetWithCode(oobCode: string, newPassword: string): Promise<void> {
+  await confirmPasswordReset(auth, oobCode.trim(), newPassword);
+}
+
+export async function verifyEmailWithCode(oobCode: string): Promise<void> {
+  await applyActionCode(auth, oobCode.trim());
+  if (auth.currentUser) {
+    await reload(auth.currentUser);
+  }
+}
+
+function generateShortCode(length = 6): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  const bytes = new Uint8Array(length);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    crypto.getRandomValues(bytes);
+    for (let i = 0; i < length; i++) out += alphabet[bytes[i] % alphabet.length];
+  } else {
+    for (let i = 0; i < length; i++) out += alphabet[Math.floor(Math.random() * alphabet.length)];
+  }
+  return out;
+}
+
+// Completed Study / Focus Session Logs
+export async function saveStudySessionToCloud(
+  userId: string,
+  subject: string,
+  durationMinutes: number,
+) {
+  const id = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const path = `users/${userId}/studySessions/${id}`;
+  try {
+    await setDoc(doc(db, 'users', userId, 'studySessions', id), {
+      ownerId: userId,
+      subject: subject.trim().slice(0, 80) || 'General Study',
+      durationMinutes: Math.max(1, Math.min(480, Math.round(durationMinutes))),
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function loadStudySessionsFromCloud(userId: string) {
+  const path = `users/${userId}/studySessions`;
+  try {
+    const q = query(
+      collection(db, 'users', userId, 'studySessions'),
+      where('ownerId', '==', userId),
+      orderBy('createdAt', 'desc'),
+      limit(30),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Record<string, unknown>) }));
+  } catch {
+    return [];
+  }
+}
+
+// Completed Mock Exam Attempts
+export async function saveExamAttemptToCloud(
+  userId: string,
+  topic: string,
+  gradeBand: GradeBand,
+  scorePercent: number,
+  durationSeconds = 0,
+) {
+  const id = `exam_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const path = `users/${userId}/examAttempts/${id}`;
+  try {
+    await setDoc(doc(db, 'users', userId, 'examAttempts', id), {
+      ownerId: userId,
+      topic: topic.trim().slice(0, 100) || 'Practice Quiz',
+      gradeBand,
+      scorePercent: Math.max(0, Math.min(100, Math.round(scorePercent))),
+      durationSeconds: Math.max(0, Math.min(14400, Math.round(durationSeconds))),
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function loadExamAttemptsFromCloud(userId: string) {
+  try {
+    const q = query(
+      collection(db, 'users', userId, 'examAttempts'),
+      where('ownerId', '==', userId),
+      orderBy('createdAt', 'desc'),
+      limit(30),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Record<string, unknown>) }));
+  } catch {
+    return [];
+  }
+}
+
+// Personal Study Calendar Tasks
+export async function saveTaskToCloud(
+  userId: string,
+  title: string,
+  subject: string,
+  dueDate: string,
+) {
+  const id = `task_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  await setDoc(doc(db, 'users', userId, 'tasks', id), {
+    ownerId: userId,
+    title: title.trim().slice(0, 140),
+    subject: subject.trim().slice(0, 60) || 'General',
+    dueDate: dueDate.trim().slice(0, 20),
+    completed: false,
+    createdAt: serverTimestamp(),
+  });
+  return id;
+}
+
+export async function toggleTaskInCloud(userId: string, taskId: string, completed: boolean) {
+  await updateDoc(doc(db, 'users', userId, 'tasks', taskId), { completed });
+}
+
+export async function deleteTaskFromCloud(userId: string, taskId: string) {
+  await deleteDoc(doc(db, 'users', userId, 'tasks', taskId));
+}
+
+export async function loadTasksFromCloud(userId: string) {
+  try {
+    const q = query(
+      collection(db, 'users', userId, 'tasks'),
+      where('ownerId', '==', userId),
+      orderBy('createdAt', 'desc'),
+      limit(50),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Record<string, unknown>) }));
+  } catch {
+    return [];
+  }
+}
+
+// Verified Parent-Student Linking
+export async function ensureStudentLinkCode(user: User, gradeBand: GradeBand): Promise<string> {
+  const profileRef = doc(db, 'users', user.uid);
+  const snap = await getDoc(profileRef);
+  const existingCode = snap.exists() ? String(snap.data().studentCode || '') : '';
+  const code = /^[A-Z0-9]{6,8}$/.test(existingCode) ? existingCode : generateShortCode(6);
+
+  if (snap.exists() && existingCode !== code) {
+    await updateDoc(profileRef, { studentCode: code, updatedAt: serverTimestamp() });
+  }
+  await setDoc(doc(db, 'linkCodes', code), {
+    studentId: user.uid,
+    displayName: (user.displayName || 'Study Sathi Student').slice(0, 80),
+    gradeBand,
+    updatedAt: serverTimestamp(),
+  });
+  return code;
+}
+
+export async function requestParentStudentLink(parentUser: User, rawCode: string) {
+  const code = rawCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!/^[A-Z0-9]{6,8}$/.test(code)) {
+    throw new Error('Enter a valid 6–8 character student code.');
+  }
+  const codeSnap = await getDoc(doc(db, 'linkCodes', code));
+  if (!codeSnap.exists()) {
+    throw new Error('Student code not found. Ask the student to generate their code in Settings.');
+  }
+  const target = codeSnap.data() as {
+    studentId: string;
+    displayName: string;
+    gradeBand: GradeBand;
+  };
+  if (target.studentId === parentUser.uid) {
+    throw new Error('You cannot link your own account as a child.');
+  }
+  const linkId = `${parentUser.uid}_${target.studentId}`;
+  await setDoc(doc(db, 'parentStudentLinks', linkId), {
+    parentId: parentUser.uid,
+    studentId: target.studentId,
+    parentName: (parentUser.displayName || 'Parent').slice(0, 80),
+    studentName: (target.displayName || 'Student').slice(0, 80),
+    gradeBand: target.gradeBand || '9-10',
+    status: 'pending',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  return { linkId, studentName: target.displayName, status: 'pending' as const };
+}
+
+export interface LinkRecord {
+  id: string;
+  parentId: string;
+  studentId: string;
+  parentName?: string;
+  studentName?: string;
+  gradeBand?: GradeBand;
+  status: 'pending' | 'approved' | 'rejected';
+}
+
+export async function loadMyLinks(uid: string): Promise<LinkRecord[]> {
+  try {
+    const q = query(
+      collection(db, 'parentStudentLinks'),
+      or(where('parentId', '==', uid), where('studentId', '==', uid)),
+      limit(30),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<LinkRecord, 'id'>) }));
+  } catch {
+    return [];
+  }
+}
+
+export async function respondToParentLink(
+  linkId: string,
+  status: 'approved' | 'rejected',
+) {
+  await updateDoc(doc(db, 'parentStudentLinks', linkId), {
+    status,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function deleteParentLink(linkId: string) {
+  await deleteDoc(doc(db, 'parentStudentLinks', linkId));
+}
+
+export async function loadLinkedStudentOverview(studentId: string) {
+  const [profileSnap, attempts, sessions] = await Promise.all([
+    getDoc(doc(db, 'users', studentId)),
+    loadExamAttemptsFromCloud(studentId),
+    loadStudySessionsFromCloud(studentId),
+  ]);
+  return {
+    profile: profileSnap.exists() ? (profileSnap.data() as Record<string, unknown>) : null,
+    attempts,
+    sessions,
+  };
+}
+
+// Teacher Class & Assignment Management
+export interface TeacherClassRecord {
+  id: string;
+  teacherId: string;
+  title: string;
+  subject: string;
+  gradeBand: GradeBand;
+  joinCode: string;
+}
+
+export interface ClassAssignmentRecord {
+  id: string;
+  classId: string;
+  teacherId: string;
+  title: string;
+  subject: string;
+  instructions?: string;
+  dueDate: string;
+  minutes?: number;
+}
+
+export async function createTeacherClass(
+  teacherId: string,
+  title: string,
+  subject: string,
+  gradeBand: GradeBand,
+): Promise<TeacherClassRecord> {
+  const id = `cls_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const joinCode = generateShortCode(6);
+  const record = {
+    teacherId,
+    title: title.trim().slice(0, 100),
+    subject: subject.trim().slice(0, 60),
+    gradeBand,
+    joinCode,
+    createdAt: serverTimestamp(),
+  };
+  await setDoc(doc(db, 'classes', id), record);
+  return { id, teacherId, title: record.title, subject: record.subject, gradeBand, joinCode };
+}
+
+export async function loadTeacherClasses(teacherId: string): Promise<TeacherClassRecord[]> {
+  try {
+    const q = query(
+      collection(db, 'classes'),
+      where('teacherId', '==', teacherId),
+      limit(30),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<TeacherClassRecord, 'id'>) }));
+  } catch {
+    return [];
+  }
+}
+
+export async function deleteTeacherClass(classId: string) {
+  await deleteDoc(doc(db, 'classes', classId));
+}
+
+export async function createClassAssignment(
+  teacherId: string,
+  classId: string,
+  input: { title: string; subject: string; instructions?: string; dueDate: string; minutes?: number },
+): Promise<ClassAssignmentRecord> {
+  const id = `asg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const payload = {
+    classId,
+    teacherId,
+    title: input.title.trim().slice(0, 140),
+    subject: input.subject.trim().slice(0, 60),
+    instructions: (input.instructions || '').trim().slice(0, 800),
+    dueDate: input.dueDate.trim().slice(0, 20),
+    minutes: Math.max(1, Math.min(240, Math.round(Number(input.minutes) || 15))),
+    createdAt: serverTimestamp(),
+  };
+  await setDoc(doc(db, 'classes', classId, 'assignments', id), payload);
+  return { id, ...payload };
+}
+
+export async function loadClassAssignments(classId: string): Promise<ClassAssignmentRecord[]> {
+  try {
+    const q = query(
+      collection(db, 'classes', classId, 'assignments'),
+      orderBy('createdAt', 'desc'),
+      limit(40),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ClassAssignmentRecord, 'id'>) }));
+  } catch {
+    return [];
+  }
+}
+
+export async function deleteClassAssignment(classId: string, assignmentId: string) {
+  await deleteDoc(doc(db, 'classes', classId, 'assignments', assignmentId));
+}
+

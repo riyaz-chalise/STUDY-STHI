@@ -11,13 +11,13 @@ interface NavbarProps {
   onOpenDashboard?: () => void;
 }
 
-const NAV_LINKS: { label: string; section: string; mode?: VibeMode }[] = [
-  { label: 'Studio', section: 'studio', mode: 'student' },
-  { label: 'Packs', section: 'packs', mode: 'student' },
-  { label: 'Labs', section: 'explorers', mode: 'student' },
-  { label: 'Mocks', section: 'mocks', mode: 'student' },
-  { label: 'Reels', section: 'videos', mode: 'student' },
-  { label: 'Parent', section: 'parent', mode: 'parent' },
+const NAV_LINKS: { label: string; section: string; path: string; mode?: VibeMode }[] = [
+  { label: 'Workspace', section: 'dashboard', path: '/dashboard', mode: 'student' },
+  { label: 'Packs', section: 'packs', path: '/packs', mode: 'student' },
+  { label: 'Labs', section: 'labs', path: '/labs', mode: 'student' },
+  { label: 'Mocks', section: 'mocks', path: '/mocks', mode: 'student' },
+  { label: 'Reels', section: 'reels', path: '/reels', mode: 'student' },
+  { label: 'Parents', section: 'parents', path: '/parents', mode: 'parent' },
 ];
 
 export function Navbar({
@@ -48,10 +48,10 @@ export function Navbar({
     <header className="sticky top-0 z-40 w-full px-4 sm:px-6 pt-3 pb-2 pointer-events-none">
       <div className="max-w-[1200px] mx-auto flex items-center justify-between gap-3 sm:gap-6">
         <a
-          href="#studio"
+          href="/"
           onClick={(e) => {
             e.preventDefault();
-            handleLink('studio', 'student');
+            handleLink('home', 'student');
           }}
           className="pointer-events-auto inline-flex items-center gap-2 font-display text-lg font-extrabold tracking-tight text-[#111827] dark:text-[#F8FAFC] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-lg px-1"
         >
@@ -70,14 +70,17 @@ export function Navbar({
           className="pointer-events-auto hidden md:flex items-center gap-6 px-6 py-2.5 rounded-full bg-[#111111] dark:bg-[#171E36] text-white shadow-[0_10px_28px_rgba(17,17,17,0.16)] border border-white/10"
         >
           {NAV_LINKS.map((item) => (
-            <button
+            <a
               key={item.label}
-              type="button"
-              onClick={() => handleLink(item.section, item.mode)}
+              href={item.path}
+              onClick={(e) => {
+                e.preventDefault();
+                handleLink(item.section, item.mode);
+              }}
               className="text-sm font-medium text-white/80 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:underline underline-offset-4"
             >
               {item.label}
-            </button>
+            </a>
           ))}
         </nav>
 

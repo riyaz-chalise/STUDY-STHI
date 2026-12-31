@@ -2,12 +2,14 @@
   "entities": {
     "StudyProfile": {
       "title": "StudyProfile",
-      "description": "Private student and parent settings, XP progress, Focus Lock schedule, and Family Reward Jar.",
+      "description": "Private student, parent, or teacher profile, study progress, Focus Lock schedule, and preferences.",
       "type": "object",
       "properties": {
         "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "displayName": { "type": "string", "maxLength": 80 },
+        "role": { "type": "string", "enum": ["student", "parent", "teacher"] },
         "gradeBand": { "type": "string", "enum": ["1-5", "6-8", "9-10", "11-12"] },
+        "studentCode": { "type": "string", "maxLength": 8, "pattern": "^[A-Z0-9]{6,8}$" },
         "xp": { "type": "number" },
         "streakDays": { "type": "number" },
         "coins": { "type": "number" },
@@ -43,9 +45,107 @@
       },
       "required": ["ownerId", "question", "correctAnswer", "subject", "mastered", "createdAt"]
     },
+    "ExamAttempt": {
+      "title": "ExamAttempt",
+      "description": "Verified completed mock examination score and duration record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "topic": { "type": "string", "maxLength": 100 },
+        "gradeBand": { "type": "string", "enum": ["1-5", "6-8", "9-10", "11-12"] },
+        "scorePercent": { "type": "number" },
+        "durationSeconds": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "topic", "gradeBand", "scorePercent", "createdAt"]
+    },
+    "StudySession": {
+      "title": "StudySession",
+      "description": "Completed Focus Timer study session duration log.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subject": { "type": "string", "maxLength": 80 },
+        "durationMinutes": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "subject", "durationMinutes", "createdAt"]
+    },
+    "StudyTask": {
+      "title": "StudyTask",
+      "description": "Personal study planner and calendar task.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 140 },
+        "subject": { "type": "string", "maxLength": 60 },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "subject", "dueDate", "completed", "createdAt"]
+    },
+    "LinkCode": {
+      "title": "LinkCode",
+      "description": "Non-PII exact-match lookup token allowing a parent to request link approval from a student.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "gradeBand": { "type": "string", "enum": ["1-5", "6-8", "9-10", "11-12"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "displayName", "gradeBand", "updatedAt"]
+    },
+    "ParentStudentLink": {
+      "title": "ParentStudentLink",
+      "description": "Verified link connecting one parent UID and one student UID with explicit student approval.",
+      "type": "object",
+      "properties": {
+        "parentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parentName": { "type": "string", "maxLength": 80 },
+        "studentName": { "type": "string", "maxLength": 80 },
+        "gradeBand": { "type": "string", "enum": ["1-5", "6-8", "9-10", "11-12"] },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["parentId", "studentId", "status", "createdAt", "updatedAt"]
+    },
+    "TeacherClass": {
+      "title": "TeacherClass",
+      "description": "Teacher-managed class or tuition group.",
+      "type": "object",
+      "properties": {
+        "teacherId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 100 },
+        "subject": { "type": "string", "maxLength": 60 },
+        "gradeBand": { "type": "string", "enum": ["1-5", "6-8", "9-10", "11-12"] },
+        "joinCode": { "type": "string", "maxLength": 10, "pattern": "^[A-Z0-9]{6,10}$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["teacherId", "title", "subject", "gradeBand", "joinCode", "createdAt"]
+    },
+    "ClassAssignment": {
+      "title": "ClassAssignment",
+      "description": "Homework or quiz assignment created by the authorized class teacher.",
+      "type": "object",
+      "properties": {
+        "classId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 140 },
+        "subject": { "type": "string", "maxLength": 60 },
+        "instructions": { "type": "string", "maxLength": 800 },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "minutes": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["classId", "teacherId", "title", "subject", "dueDate", "createdAt"]
+    },
     "LeagueScore": {
       "title": "LeagueScore",
-      "description": "Non-PII public leaderboard entry for Nepal Sunday Live Mock League.",
+      "description": "Non-PII opt-in leaderboard entry for Nepal Sunday Live Mock League.",
       "type": "object",
       "properties": {
         "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -62,15 +162,43 @@
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/StudyProfile" },
-      "description": "Private student and parent synced state keyed strictly to Firebase Auth UID."
+      "description": "Private user synced state keyed strictly to Firebase Auth UID."
     },
     "/users/{userId}/mistakes/{mistakeId}": {
       "schema": { "$ref": "#/entities/MistakeEntry" },
       "description": "Per-user Mistake Vault cards subcollection."
     },
+    "/users/{userId}/examAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/ExamAttempt" },
+      "description": "Per-user completed mock exam records."
+    },
+    "/users/{userId}/studySessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/StudySession" },
+      "description": "Per-user completed focus session logs."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/StudyTask" },
+      "description": "Per-user study calendar and planner tasks."
+    },
+    "/linkCodes/{code}": {
+      "schema": { "$ref": "#/entities/LinkCode" },
+      "description": "Non-PII exact-match student code lookup (get only, no list)."
+    },
+    "/parentStudentLinks/{linkId}": {
+      "schema": { "$ref": "#/entities/ParentStudentLink" },
+      "description": "Approved or pending parent-student relationship keyed by {parentUid}_{studentUid}."
+    },
+    "/classes/{classId}": {
+      "schema": { "$ref": "#/entities/TeacherClass" },
+      "description": "Teacher-managed class documents."
+    },
+    "/classes/{classId}/assignments/{assignmentId}": {
+      "schema": { "$ref": "#/entities/ClassAssignment" },
+      "description": "Class homework assignments subcollection."
+    },
     "/sundayLeague/{entryId}": {
       "schema": { "$ref": "#/entities/LeagueScore" },
-      "description": "Non-PII Sunday Live Mock League leaderboard keyed by auth UID."
+      "description": "Non-PII opt-in Sunday Live Mock League leaderboard keyed by auth UID."
     }
   }
 }

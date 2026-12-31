@@ -189,9 +189,9 @@ export const BENTO_SKILLS: BentoSkillCard[] = [
   },
   {
     id: 'parent-proof',
-    title: 'Friday Parent Proof',
-    subtitle: 'Automated WhatsApp report with focus hours, weak chapters & Tuition ROI.',
-    kicker: 'Zero nagging',
+    title: 'Verified Parent Portal',
+    subtitle: 'Approval-linked view of real mock exam scores, study logs & weak chapters.',
+    kicker: 'Private & real',
     targetSection: 'parent',
     mascot: 'nepali',
     previewType: 'whatsapp',

@@ -26,12 +26,21 @@ service cloud.firestore {
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
+    function isApprovedParentOf(studentId) {
+      return isVerified()
+        && exists(/databases/$(database)/documents/parentStudentLinks/$(request.auth.uid + '_' + studentId))
+        && get(/databases/$(database)/documents/parentStudentLinks/$(request.auth.uid + '_' + studentId)).data.status == 'approved';
+    }
 
     function isValidGradeBand(g) {
       return g in ['1-5', '6-8', '9-10', '11-12'];
     }
     function isValidPlanId(p) {
       return p in ['free', 'sathi', 'board-pro', 'topper-plus'];
+    }
+    // Client-assigned roles strictly exclude 'admin' (admin privileges are server-verified only)
+    function isValidUserRole(r) {
+      return r in ['student', 'parent', 'teacher'];
     }
 
     // Validation Blueprint: StudyProfile
@@ -42,6 +51,8 @@ service cloud.firestore {
         && data.streakDays is number && data.streakDays >= 0 && data.streakDays <= 3650
         && data.coins is number && data.coins >= 0 && data.coins <= 1000000
         && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 80))
+        && (!('role' in data) || (data.role is string && isValidUserRole(data.role)))
+        && (!('studentCode' in data) || (data.studentCode is string && data.studentCode.size() >= 6 && data.studentCode.size() <= 8 && data.studentCode.matches('^[A-Z0-9]{6,8}$')))
         && (!('completedQuizzes' in data) || (data.completedQuizzes is number && data.completedQuizzes >= 0 && data.completedQuizzes <= 100000))
         && (!('doubtsSolved' in data) || (data.doubtsSolved is number && data.doubtsSolved >= 0 && data.doubtsSolved <= 100000))
         && (!('selectedPlanId' in data) || (data.selectedPlanId is string && isValidPlanId(data.selectedPlanId)))
@@ -55,7 +66,6 @@ service cloud.firestore {
         && (!('rewardTargetStreak' in data) || (data.rewardTargetStreak is number && data.rewardTargetStreak >= 1 && data.rewardTargetStreak <= 365));
     }
 
-    // Validation Blueprint: MistakeEntry
     function isValidMistake(data, userId) {
       return data.ownerId is string && data.ownerId == userId
         && data.question is string && data.question.size() > 0 && data.question.size() <= 400
@@ -66,7 +76,64 @@ service cloud.firestore {
         && data.mastered is bool;
     }
 
-    // Validation Blueprint: LeagueScore (NO PII allowed)
+    function isValidExamAttempt(data, userId) {
+      return data.ownerId is string && data.ownerId == userId
+        && data.topic is string && data.topic.size() > 0 && data.topic.size() <= 100
+        && data.gradeBand is string && isValidGradeBand(data.gradeBand)
+        && data.scorePercent is number && data.scorePercent >= 0 && data.scorePercent <= 100
+        && (!('durationSeconds' in data) || (data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 14400));
+    }
+
+    function isValidStudySession(data, userId) {
+      return data.ownerId is string && data.ownerId == userId
+        && data.subject is string && data.subject.size() > 0 && data.subject.size() <= 80
+        && data.durationMinutes is number && data.durationMinutes >= 1 && data.durationMinutes <= 480;
+    }
+
+    function isValidTask(data, userId) {
+      return data.ownerId is string && data.ownerId == userId
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 140
+        && data.subject is string && data.subject.size() > 0 && data.subject.size() <= 60
+        && data.dueDate is string && data.dueDate.size() > 0 && data.dueDate.size() <= 20
+        && data.completed is bool;
+    }
+
+    function isValidLinkCode(data, code) {
+      return code is string && code.size() >= 6 && code.size() <= 8 && code.matches('^[A-Z0-9]{6,8}$')
+        && data.studentId is string && data.studentId == request.auth.uid
+        && data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 80
+        && data.gradeBand is string && isValidGradeBand(data.gradeBand);
+    }
+
+    function isValidParentStudentLink(data, linkId) {
+      return data.parentId is string && isValidId(data.parentId)
+        && data.studentId is string && isValidId(data.studentId)
+        && data.parentId != data.studentId
+        && linkId == (data.parentId + '_' + data.studentId)
+        && data.status in ['pending', 'approved', 'rejected']
+        && (!('parentName' in data) || (data.parentName is string && data.parentName.size() <= 80))
+        && (!('studentName' in data) || (data.studentName is string && data.studentName.size() <= 80))
+        && (!('gradeBand' in data) || (data.gradeBand is string && isValidGradeBand(data.gradeBand)));
+    }
+
+    function isValidTeacherClass(data) {
+      return data.teacherId is string && data.teacherId == request.auth.uid
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 100
+        && data.subject is string && data.subject.size() > 0 && data.subject.size() <= 60
+        && data.gradeBand is string && isValidGradeBand(data.gradeBand)
+        && data.joinCode is string && data.joinCode.size() >= 6 && data.joinCode.size() <= 10 && data.joinCode.matches('^[A-Z0-9]{6,10}$');
+    }
+
+    function isValidAssignment(data, classId) {
+      return data.classId is string && data.classId == classId
+        && data.teacherId is string && data.teacherId == request.auth.uid
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 140
+        && data.subject is string && data.subject.size() > 0 && data.subject.size() <= 60
+        && (!('instructions' in data) || (data.instructions is string && data.instructions.size() <= 800))
+        && data.dueDate is string && data.dueDate.size() > 0 && data.dueDate.size() <= 20
+        && (!('minutes' in data) || (data.minutes is number && data.minutes >= 1 && data.minutes <= 240));
+    }
+
     function isValidLeagueScore(data, entryId) {
       return data.ownerId is string && data.ownerId == entryId && data.ownerId == request.auth.uid
         && data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 60
@@ -76,9 +143,9 @@ service cloud.firestore {
         && data.xp is number && data.xp >= 0 && data.xp <= 1000000;
     }
 
-    // Private per-user StudyProfile (strict owner-only, NO list scraping)
+    // Private per-user StudyProfile (owner OR approved linked parent can read; NO list scraping)
     match /users/{userId} {
-      allow get: if isValidId(userId) && isOwner(userId);
+      allow get: if isValidId(userId) && (isOwner(userId) || isApprovedParentOf(userId));
       allow list: if false;
 
       allow create: if isVerified()
@@ -86,7 +153,7 @@ service cloud.firestore {
         && isOwner(userId)
         && incoming().keys().hasAll(['ownerId', 'gradeBand', 'xp', 'streakDays', 'coins', 'createdAt', 'updatedAt'])
         && incoming().keys().hasOnly([
-          'ownerId', 'displayName', 'gradeBand', 'xp', 'streakDays', 'coins',
+          'ownerId', 'displayName', 'role', 'gradeBand', 'studentCode', 'xp', 'streakDays', 'coins',
           'completedQuizzes', 'doubtsSolved', 'selectedPlanId', 'offlineEnabled',
           'leagueRegistered', 'focusLockEnabled', 'focusStartTime', 'focusEndTime',
           'parentPin', 'rewardTitle', 'rewardTargetStreak', 'createdAt', 'updatedAt'
@@ -103,7 +170,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'displayName', 'gradeBand', 'xp', 'streakDays', 'coins',
+          'displayName', 'role', 'gradeBand', 'studentCode', 'xp', 'streakDays', 'coins',
           'completedQuizzes', 'doubtsSolved', 'selectedPlanId', 'offlineEnabled',
           'leagueRegistered', 'focusLockEnabled', 'focusStartTime', 'focusEndTime',
           'parentPin', 'rewardTitle', 'rewardTargetStreak', 'updatedAt'
@@ -111,15 +178,13 @@ service cloud.firestore {
 
       allow delete: if isVerified() && isValidId(userId) && isOwner(userId);
 
-      // Subcollection: Mistake Vault (Master Gate: owner must match parent doc UID)
+      // Mistake Vault subcollection
       match /mistakes/{mistakeId} {
-        allow get: if isValidId(userId) && isValidId(mistakeId) && isOwner(userId);
-        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow get: if isValidId(userId) && isValidId(mistakeId) && (isOwner(userId) || isApprovedParentOf(userId));
+        allow list: if isValidId(userId) && (isOwner(userId) || isApprovedParentOf(userId)) && resource.data.ownerId == userId;
 
         allow create: if isVerified()
-          && isValidId(userId)
-          && isValidId(mistakeId)
-          && isOwner(userId)
+          && isValidId(userId) && isValidId(mistakeId) && isOwner(userId)
           && exists(/databases/$(database)/documents/users/$(userId))
           && incoming().keys().hasAll(['ownerId', 'question', 'correctAnswer', 'subject', 'mastered', 'createdAt'])
           && incoming().keys().hasOnly([
@@ -130,9 +195,7 @@ service cloud.firestore {
           && incoming().createdAt == request.time;
 
         allow update: if isVerified()
-          && isValidId(userId)
-          && isValidId(mistakeId)
-          && isOwner(userId)
+          && isValidId(userId) && isValidId(mistakeId) && isOwner(userId)
           && isValidMistake(incoming(), userId)
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
@@ -140,9 +203,151 @@ service cloud.firestore {
 
         allow delete: if isVerified() && isValidId(userId) && isValidId(mistakeId) && isOwner(userId);
       }
+
+      // Real Mock Exam Attempts subcollection
+      match /examAttempts/{attemptId} {
+        allow get: if isValidId(userId) && isValidId(attemptId) && (isOwner(userId) || isApprovedParentOf(userId));
+        allow list: if isValidId(userId) && (isOwner(userId) || isApprovedParentOf(userId)) && resource.data.ownerId == userId;
+
+        allow create: if isVerified()
+          && isValidId(userId) && isValidId(attemptId) && isOwner(userId)
+          && incoming().keys().hasAll(['ownerId', 'topic', 'gradeBand', 'scorePercent', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'topic', 'gradeBand', 'scorePercent', 'durationSeconds', 'createdAt'])
+          && isValidExamAttempt(incoming(), userId)
+          && incoming().createdAt == request.time;
+
+        allow delete: if isVerified() && isValidId(userId) && isValidId(attemptId) && isOwner(userId);
+      }
+
+      // Real Completed Study / Focus Timer Sessions subcollection
+      match /studySessions/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && (isOwner(userId) || isApprovedParentOf(userId));
+        allow list: if isValidId(userId) && (isOwner(userId) || isApprovedParentOf(userId)) && resource.data.ownerId == userId;
+
+        allow create: if isVerified()
+          && isValidId(userId) && isValidId(sessionId) && isOwner(userId)
+          && incoming().keys().hasAll(['ownerId', 'subject', 'durationMinutes', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'subject', 'durationMinutes', 'createdAt'])
+          && isValidStudySession(incoming(), userId)
+          && incoming().createdAt == request.time;
+
+        allow delete: if isVerified() && isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+      }
+
+      // Personal Study Calendar Tasks subcollection
+      match /tasks/{taskId} {
+        allow get: if isValidId(userId) && isValidId(taskId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == userId;
+
+        allow create: if isVerified()
+          && isValidId(userId) && isValidId(taskId) && isOwner(userId)
+          && incoming().keys().hasAll(['ownerId', 'title', 'subject', 'dueDate', 'completed', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'title', 'subject', 'dueDate', 'completed', 'createdAt'])
+          && isValidTask(incoming(), userId)
+          && incoming().createdAt == request.time;
+
+        allow update: if isVerified()
+          && isValidId(userId) && isValidId(taskId) && isOwner(userId)
+          && isValidTask(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'title', 'subject', 'dueDate']);
+
+        allow delete: if isVerified() && isValidId(userId) && isValidId(taskId) && isOwner(userId);
+      }
     }
 
-    // Non-PII public leaderboard for Sunday Live Mock League
+    // Exact-match non-PII student link code lookup (NO list allowed!)
+    match /linkCodes/{code} {
+      allow get: if isVerified() && code.size() >= 6 && code.size() <= 8 && code.matches('^[A-Z0-9]{6,8}$');
+      allow list: if false;
+
+      allow create, update: if isVerified()
+        && isValidLinkCode(incoming(), code)
+        && incoming().keys().hasAll(['studentId', 'displayName', 'gradeBand', 'updatedAt'])
+        && incoming().keys().hasOnly(['studentId', 'displayName', 'gradeBand', 'updatedAt'])
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isVerified() && existing().studentId == request.auth.uid;
+    }
+
+    // Verified parent-student links (student must approve before parent gains read access!)
+    match /parentStudentLinks/{linkId} {
+      allow get: if isVerified() && isValidId(linkId)
+        && (existing().parentId == request.auth.uid || existing().studentId == request.auth.uid);
+      allow list: if isVerified()
+        && (resource.data.parentId == request.auth.uid || resource.data.studentId == request.auth.uid);
+
+      // Parent initiates link ONLY in 'pending' status
+      allow create: if isVerified()
+        && isValidId(linkId)
+        && incoming().parentId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().keys().hasAll(['parentId', 'studentId', 'status', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['parentId', 'studentId', 'parentName', 'studentName', 'gradeBand', 'status', 'createdAt', 'updatedAt'])
+        && isValidParentStudentLink(incoming(), linkId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      // Only the STUDENT can approve/reject the link
+      allow update: if isVerified()
+        && isValidId(linkId)
+        && existing().studentId == request.auth.uid
+        && isValidParentStudentLink(incoming(), linkId)
+        && incoming().parentId == existing().parentId
+        && incoming().studentId == existing().studentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if isVerified() && isValidId(linkId)
+        && (existing().parentId == request.auth.uid || existing().studentId == request.auth.uid);
+    }
+
+    // Teacher-managed classes (owner teacher only)
+    match /classes/{classId} {
+      allow get: if isVerified() && isValidId(classId) && existing().teacherId == request.auth.uid;
+      allow list: if isVerified() && resource.data.teacherId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidId(classId)
+        && incoming().keys().hasAll(['teacherId', 'title', 'subject', 'gradeBand', 'joinCode', 'createdAt'])
+        && incoming().keys().hasOnly(['teacherId', 'title', 'subject', 'gradeBand', 'joinCode', 'createdAt'])
+        && isValidTeacherClass(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(classId)
+        && existing().teacherId == request.auth.uid
+        && isValidTeacherClass(incoming())
+        && incoming().teacherId == existing().teacherId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'gradeBand']);
+
+      allow delete: if isVerified() && isValidId(classId) && existing().teacherId == request.auth.uid;
+
+      // Class assignments subcollection (Master Gate: teacher owns parent class)
+      match /assignments/{assignmentId} {
+        allow get: if isVerified() && isValidId(classId) && isValidId(assignmentId)
+          && get(/databases/$(database)/documents/classes/$(classId)).data.teacherId == request.auth.uid;
+        allow list: if isVerified() && isValidId(classId)
+          && get(/databases/$(database)/documents/classes/$(classId)).data.teacherId == request.auth.uid;
+
+        allow create: if isVerified()
+          && isValidId(classId) && isValidId(assignmentId)
+          && exists(/databases/$(database)/documents/classes/$(classId))
+          && get(/databases/$(database)/documents/classes/$(classId)).data.teacherId == request.auth.uid
+          && incoming().keys().hasAll(['classId', 'teacherId', 'title', 'subject', 'dueDate', 'createdAt'])
+          && incoming().keys().hasOnly(['classId', 'teacherId', 'title', 'subject', 'instructions', 'dueDate', 'minutes', 'createdAt'])
+          && isValidAssignment(incoming(), classId)
+          && incoming().createdAt == request.time;
+
+        allow delete: if isVerified() && isValidId(classId) && isValidId(assignmentId)
+          && get(/databases/$(database)/documents/classes/$(classId)).data.teacherId == request.auth.uid;
+      }
+    }
+
+    // Non-PII opt-in public leaderboard for Sunday Live Mock League
     match /sundayLeague/{entryId} {
       allow get: if isSignedIn() && isValidId(entryId);
       allow list: if isSignedIn() && resource.data.score >= 0 && resource.data.score <= 100;

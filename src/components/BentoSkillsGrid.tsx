@@ -172,7 +172,7 @@ export function BentoSkillsGrid({ onSelectCard }: BentoSkillsGridProps) {
         <span aria-hidden="true" className="hidden sm:inline">·</span>
         <span>Works smoothly on budget Android phones</span>
         <span aria-hidden="true" className="hidden sm:inline">·</span>
-        <span>Pay safely with eSewa, Khalti, or ConnectIPS</span>
+        <span>Pay safely via manual eSewa QR verification (Khalti &amp; ConnectIPS coming soon)</span>
       </div>
     </section>
   );

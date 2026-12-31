@@ -38,7 +38,7 @@ interface HeroStudioProps {
   coins: number;
   focusLockEnabled: boolean;
   onSubmitPrompt: (prompt: string, language?: LanguagePref, imageDataUrl?: string) => void;
-  onQuickAction: (action: 'snap' | 'mock' | 'nepali' | 'grade') => void;
+  onQuickAction: (action: 'snap' | 'mock' | 'nepali' | 'grade' | 'plan') => void;
   onOpenReportPreview: () => void;
   onOpenFocusTimer?: () => void;
   onOpenAuth?: () => void;
@@ -479,7 +479,7 @@ export function HeroStudio({
                 { label: 'Explain in Nepanglish', action: () => onQuickAction('nepali') },
                 { label: 'Grade Written Answer', action: () => onQuickAction('grade') },
                 { label: `${bandMeta.examTag} Mock`, action: () => onQuickAction('mock') },
-                { label: '30-Day Exam Plan', action: () => document.getElementById('league')?.scrollIntoView({ behavior: 'smooth' }) },
+                { label: '30-Day Exam Plan', action: () => onQuickAction('plan') },
                 { label: 'Parent Report Preview', action: onOpenReportPreview },
               ].map((chip) => (
                 <button
@@ -528,7 +528,7 @@ export function HeroStudio({
 
           {/* Grounded cobalt/midnight ribbon directly beneath mascots */}
           <div className="mt-5 max-w-4xl mx-auto rounded-2xl bg-[#2563EB] dark:bg-[#151D38] border border-transparent dark:border-[#FBBF24]/25 px-5 py-3.5 text-center text-xs sm:text-sm font-medium text-white shadow-sm">
-            30-Day Free Starter Plan included · Paid tiers from NPR 299 / 399 / 499 per month with 50% sibling discount.
+            30-Day Free Starter Plan · Paid tiers NPR 299 / 399 / 499 per month via manual eSewa QR verification.
           </div>
         </div>
       </div>
