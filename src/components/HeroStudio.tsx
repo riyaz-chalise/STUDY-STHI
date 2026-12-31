@@ -38,7 +38,7 @@ interface HeroStudioProps {
   coins: number;
   focusLockEnabled: boolean;
   onSubmitPrompt: (prompt: string, language?: LanguagePref, imageDataUrl?: string) => void;
-  onQuickAction: (action: 'snap' | 'mock' | 'nepali' | 'grade' | 'plan') => void;
+  onQuickAction: (action: 'snap' | 'mock' | 'nepali' | 'grade') => void;
   onOpenReportPreview: () => void;
   onOpenFocusTimer?: () => void;
   onOpenAuth?: () => void;
@@ -100,7 +100,6 @@ export function HeroStudio({
   const [language, setLanguage] = useState<LanguagePref>('both');
   const [focused, setFocused] = useState(false);
   const [activeMascot, setActiveMascot] = useState<MascotId | null>(null);
-  const [imageError, setImageError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const phrases = CYCLING_PHRASES[gradeBand];
@@ -129,17 +128,6 @@ export function HeroStudio({
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setImageError('Please attach a JPG, PNG, or WebP photo of your question.');
-      e.target.value = '';
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setImageError('Photo must be smaller than 5 MB.');
-      e.target.value = '';
-      return;
-    }
-    setImageError(null);
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
@@ -245,7 +233,7 @@ export function HeroStudio({
           </div>
 
           {/* Right controls: Streak/XP plain tabular text + Theme toggle */}
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-4">
             <div className="hidden lg:flex items-center gap-3 text-xs font-medium text-[#4B5563] dark:text-slate-300 tabular-nums">
               <span className="inline-flex items-center gap-1 whitespace-nowrap">
                 <Flame className="w-3.5 h-3.5 text-[#EF4444] dark:text-[#FBBF24]" />
@@ -310,7 +298,7 @@ export function HeroStudio({
         {/* Center Hero Typography (OrionEdits tight-tracking + HolyMolly cycling accent) */}
         <div className="max-w-4xl mx-auto text-center">
           <p className="text-xs sm:text-sm font-medium text-[#4B5563] dark:text-slate-300 mb-4">
-            Nepal CDC &amp; NEB aligned · {bandMeta.fullLabel} · Parent-approved &amp; ad-free
+            Open to students worldwide · Nepal CDC, BLE, SEE &amp; NEB tracks · {bandMeta.fullLabel} · Ad-free
           </p>
 
           <h1 className="font-display font-extrabold tracking-[-0.04em] leading-[1.06] text-[#111827] dark:text-white text-[clamp(2.35rem,5.4vw,4.5rem)] [text-wrap:balance]">
@@ -397,12 +385,6 @@ export function HeroStudio({
                 </div>
               )}
 
-              {imageError && (
-                <div className="mx-4 mt-3 rounded-lg bg-[#3A1618] border border-[#EF4444]/40 px-3 py-1.5 text-xs text-[#FCA5A5]">
-                  {imageError}
-                </div>
-              )}
-
               <div className="flex items-center px-4 pt-4 pb-2 relative">
                 {!promptText && !focused && (
                   <div className="pointer-events-none absolute left-4 right-14 top-4 text-sm sm:text-base text-slate-400 flex items-center overflow-hidden">
@@ -479,7 +461,7 @@ export function HeroStudio({
                 { label: 'Explain in Nepanglish', action: () => onQuickAction('nepali') },
                 { label: 'Grade Written Answer', action: () => onQuickAction('grade') },
                 { label: `${bandMeta.examTag} Mock`, action: () => onQuickAction('mock') },
-                { label: '30-Day Exam Plan', action: () => onQuickAction('plan') },
+                { label: '30-Day Exam Plan', action: () => document.getElementById('league')?.scrollIntoView({ behavior: 'smooth' }) },
                 { label: 'Parent Report Preview', action: onOpenReportPreview },
               ].map((chip) => (
                 <button
@@ -528,7 +510,7 @@ export function HeroStudio({
 
           {/* Grounded cobalt/midnight ribbon directly beneath mascots */}
           <div className="mt-5 max-w-4xl mx-auto rounded-2xl bg-[#2563EB] dark:bg-[#151D38] border border-transparent dark:border-[#FBBF24]/25 px-5 py-3.5 text-center text-xs sm:text-sm font-medium text-white shadow-sm">
-            30-Day Free Starter Plan · Paid tiers NPR 299 / 399 / 499 per month via manual eSewa QR verification.
+            Free Forever plan (NPR 0, no card, no expiry) · Optional Plus (NPR 299/mo) &amp; Premium (NPR 499/mo) for higher daily AI capacity.
           </div>
         </div>
       </div>

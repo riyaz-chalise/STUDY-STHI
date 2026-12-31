@@ -1,58 +1,93 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MotionConfig } from 'framer-motion';
-import type { User } from 'firebase/auth';
-import { onAuthStateChanged } from 'firebase/auth';
-import { AiHomeworkWorkspace } from './components/AiHomeworkWorkspace';
-import { StudyPackHub } from './components/StudyPackHub';
-import { InteractiveExplorers } from './components/InteractiveExplorers';
-import { GradeMockStudio } from './components/GradeMockStudio';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import {
+  Atom,
+  Bell,
+  BookOpen,
+  ClipboardCheck,
+  FileText,
+  Film,
+  Home,
+  LayoutDashboard,
+  Layers,
+  Lightbulb,
+  Loader2,
+  Menu,
+  Moon,
+  PanelLeft,
+  Search,
+  Settings,
+  Sun,
+  Trophy,
+  X,
+} from 'lucide-react';
+import { Navbar } from './components/Navbar';
+import { HeroStudio } from './components/HeroStudio';
+import { ScrollRevealManifesto } from './components/ScrollRevealManifesto';
+import { BentoSkillsGrid } from './components/BentoSkillsGrid';
+import { AuthGate } from './components/AuthGate';
+import { OverviewPanel, type ActivityEvent, type QuizAttempt } from './components/OverviewPanel';
+import { SettingsPanel } from './components/SettingsPanel';
 import { SureShotVault } from './components/SureShotVault';
 import { TrialModal } from './components/TrialModal';
 import { FocusSessionModal } from './components/FocusSessionModal';
-import { OfflineIndicator } from './components/PWAInstallButton';
-import { AccountRole } from './components/AuthModal';
-import { AuthPages, AuthRoutePath } from './components/AuthPages';
+import { TeacherPortalModal } from './components/TeacherPortalModal';
+import { AuthModal, type AccountRole } from './components/AuthModal';
 import { EsewaPaymentModal } from './components/EsewaPaymentModal';
-import { AdminPanelModal } from './components/AdminPanelModal';
-import { AccountSettingsModal } from './components/AccountSettingsModal';
-import { LegalModal } from './components/LegalModal';
-import { ActivityEvent, OverviewPanel, QuizAttempt } from './components/OverviewPanel';
-import { SettingsPanel } from './components/SettingsPanel';
-import { PUBLIC_PATHS, PublicPath, PublicPages } from './components/PublicPages';
-import {
-  STUDENT_APP_PATHS,
-  StudentAppPath,
-  StudentAppShell,
-} from './components/StudentAppShell';
-import {
-  CalendarTasksPage,
-  FlashcardsPage,
-  FocusTimerPage,
-  LocalFocusSession,
-  LocalTask,
-  MistakeVaultPage,
-  ProgressPage,
-  StudentParentLinkCard,
-} from './components/StudentPages';
-import { ParentPortalPage } from './components/ParentPortalPage';
-import { TeacherPortalPage } from './components/TeacherPortalPage';
-import { AdminDashboardPage } from './components/AdminDashboardPage';
-import { applyRouteSeo } from './lib/seo';
+import { InfoPages, type InfoPageKind } from './components/InfoPages';
+import { OfflineIndicator } from './components/PWAInstallButton';
+import { BrandMark } from './components/BrandMark';
+import { LandingPricingFaq } from './components/LandingPricingFaq';
+import { GlobalSearchModal } from './components/GlobalSearchModal';
+import { loadUserConversations, type ChatConversation } from './components/ChatTutorWorkspace';
+import { loadUserNotes, loadUserTasks, type StudyNote, type StudyTask } from './components/NotesAndTasksPanel';
+
+const PricingPage = lazy(() =>
+  import('./components/PricingPage').then((m) => ({ default: m.PricingPage })),
+);
+const BrandKitPage = lazy(() =>
+  import('./components/BrandKitPage').then((m) => ({ default: m.BrandKitPage })),
+);
+const ChatTutorWorkspace = lazy(() =>
+  import('./components/ChatTutorWorkspace').then((m) => ({ default: m.ChatTutorWorkspace })),
+);
+const NotesAndTasksPanel = lazy(() =>
+  import('./components/NotesAndTasksPanel').then((m) => ({ default: m.NotesAndTasksPanel })),
+);
+
+const AiHomeworkWorkspace = lazy(() =>
+  import('./components/AiHomeworkWorkspace').then((m) => ({ default: m.AiHomeworkWorkspace })),
+);
+const StudyPackHub = lazy(() =>
+  import('./components/StudyPackHub').then((m) => ({ default: m.StudyPackHub })),
+);
+const InteractiveExplorers = lazy(() =>
+  import('./components/InteractiveExplorers').then((m) => ({ default: m.InteractiveExplorers })),
+);
+const GradeMockStudio = lazy(() =>
+  import('./components/GradeMockStudio').then((m) => ({ default: m.GradeMockStudio })),
+);
+const EcosystemHub = lazy(() =>
+  import('./components/EcosystemHub').then((m) => ({ default: m.EcosystemHub })),
+);
+const AdVideoStudio = lazy(() =>
+  import('./components/AdVideoStudio').then((m) => ({ default: m.AdVideoStudio })),
+);
+const AdminPanelModal = lazy(() =>
+  import('./components/AdminPanelModal').then((m) => ({ default: m.AdminPanelModal })),
+);
 import {
   auth,
-  deleteTaskFromCloud,
-  loadExamAttemptsFromCloud,
+  createMistakeInCloud,
+  deleteMistakeInCloud,
+  loadMistakesFromCloud,
   loadStudyProfileFromCloud,
-  loadStudySessionsFromCloud,
-  loadTasksFromCloud,
-  resendVerificationEmail,
-  saveExamAttemptToCloud,
   saveStudyProfileToCloud,
-  saveStudySessionToCloud,
-  saveTaskToCloud,
+  sendVerificationEmailToUser,
   signOutUser,
-  toggleTaskInCloud,
-  updateAccountDisplayName,
+  updateMistakeInCloud,
+  updateUserDisplayName,
 } from './lib/firebase';
 import {
   FocusSchedule,
@@ -61,17 +96,175 @@ import {
   MistakeItem,
   ProgressState,
   ThemeMode,
+  VibeMode,
 } from './types/study';
 
-const STORAGE_KEY = 'study-sahi-state-v2';
-const ACTIVITY_STORAGE_KEY = 'study-sathi-activity-v1';
-const QUIZ_HISTORY_STORAGE_KEY = 'study-sathi-quiz-history-v1';
-const TASKS_STORAGE_KEY = 'study-sathi-tasks-v1';
-const SESSIONS_STORAGE_KEY = 'study-sathi-sessions-v1';
-const ROLE_STORAGE_KEY = 'study-sathi-role-v1';
+type NavTab =
+  | 'overview'
+  | 'tutor'
+  | 'checker'
+  | 'notes'
+  | 'packs'
+  | 'mocks'
+  | 'vault'
+  | 'labs'
+  | 'league'
+  | 'reels'
+  | 'settings';
+
+const STORAGE_KEY = 'study-sathi-dashboard-v1';
+const QUIZ_HISTORY_KEY = 'study-sathi-quiz-history-v1';
+const ACTIVITY_KEY = 'study-sathi-activity-v1';
+const SURESHOT_KEY = 'study-sathi-sureshot-v2';
+const LAST_ACTIVE_DAY_KEY = 'study-sathi-last-active-day-v1';
+const THEME_KEY = 'study-sahi-theme';
+const ROLE_KEY = 'study-sathi-role';
+const LAST_EMAIL_KEY = 'study-sathi-last-email';
+const PRIVACY_ACK_KEY = 'study-sathi-privacy-ack-v1';
+const SIDEBAR_COLLAPSE_KEY = 'study-sathi-sidebar-collapsed-v1';
+
+type AppView = 'landing' | 'auth' | 'dashboard' | 'info' | 'pricing' | 'brand';
+
+interface ParsedRoute {
+  view: AppView;
+  authMode: 'signin' | 'signup';
+  infoPage: InfoPageKind;
+  canonicalPath: string;
+}
+
+function parsePathname(rawPath: string): ParsedRoute {
+  const path = (rawPath || '/').replace(/\/+$/, '') || '/';
+  switch (path) {
+    case '/':
+      return { view: 'landing', authMode: 'signin', infoPage: 'about', canonicalPath: '/' };
+    case '/pricing':
+      return { view: 'pricing', authMode: 'signin', infoPage: 'about', canonicalPath: '/pricing' };
+    case '/brand':
+      return { view: 'brand', authMode: 'signin', infoPage: 'about', canonicalPath: '/brand' };
+    case '/login':
+      return { view: 'auth', authMode: 'signin', infoPage: 'about', canonicalPath: '/login' };
+    case '/signup':
+      return { view: 'auth', authMode: 'signup', infoPage: 'about', canonicalPath: '/signup' };
+    case '/dashboard':
+      return { view: 'dashboard', authMode: 'signin', infoPage: 'about', canonicalPath: '/dashboard' };
+    case '/about':
+      return { view: 'info', authMode: 'signin', infoPage: 'about', canonicalPath: '/about' };
+    case '/faq':
+      return { view: 'info', authMode: 'signin', infoPage: 'faq', canonicalPath: '/faq' };
+    case '/contact':
+      return { view: 'info', authMode: 'signin', infoPage: 'contact', canonicalPath: '/contact' };
+    case '/privacy':
+      return { view: 'info', authMode: 'signin', infoPage: 'privacy', canonicalPath: '/privacy' };
+    case '/terms':
+      return { view: 'info', authMode: 'signin', infoPage: 'terms', canonicalPath: '/terms' };
+    default:
+      return { view: 'info', authMode: 'signin', infoPage: 'not-found', canonicalPath: path };
+  }
+}
+
+const ROUTE_META: Record<
+  string,
+  { title: string; description: string; indexable: boolean }
+> = {
+  '/': {
+    title: 'Study Sathi — Global Hint-First AI Study Studio (Free Forever)',
+    description:
+      'Open to students worldwide with a permanent Free Forever plan. Hint-first bilingual AI tutor, answer checker, mock quizzes, Mistake Vault, and optional Nepal CDC/BLE/SEE/NEB tracks.',
+    indexable: true,
+  },
+  '/pricing': {
+    title: 'Pricing — Study Sathi (Free Forever, Plus & Premium)',
+    description:
+      'Transparent pricing for students worldwide: Free Forever (NPR 0, no card), Plus (NPR 299/mo), Premium (NPR 499/mo), and upcoming School plan.',
+    indexable: true,
+  },
+  '/brand': {
+    title: 'Brand Guidelines & Social Media Kit — Study Sathi',
+    description:
+      'Official Study Sathi logo lockups, HEX/RGB design tokens, English & Nepali typography, UI primitives, voice guidelines, and social media templates.',
+    indexable: true,
+  },
+  '/about': {
+    title: 'About Study Sathi — Hint-First Learning for Students Worldwide',
+    description:
+      'Learn how Study Sathi helps students globally revise calmly with hint-first tutoring, a Free Forever plan, and optional Nepal CDC, BLE, SEE, and NEB tracks.',
+    indexable: true,
+  },
+  '/faq': {
+    title: 'FAQ — Study Sathi Questions & Answers',
+    description:
+      'Direct answers about Study Sathi’s hint-first method, Class 1–12 coverage, pricing, privacy, and data deletion controls.',
+    indexable: true,
+  },
+  '/contact': {
+    title: 'Contact & Support — Study Sathi',
+    description:
+      'Send feedback, report bugs, ask about school links, or request account data deletion from Study Sathi.',
+    indexable: true,
+  },
+  '/privacy': {
+    title: 'Privacy Policy — Study Sathi',
+    description:
+      'How Study Sathi handles account identity, Firestore progress storage, AI tutoring inputs, essential local storage, and student data safety.',
+    indexable: true,
+  },
+  '/terms': {
+    title: 'Terms of Service — Study Sathi',
+    description:
+      'Terms of use, educational accuracy disclaimer, academic integrity guidelines, and manual eSewa payment terms for Study Sathi.',
+    indexable: true,
+  },
+  '/login': {
+    title: 'Log In — Study Sathi',
+    description: 'Sign in to Study Sathi with Google or Email/Password.',
+    indexable: false,
+  },
+  '/signup': {
+    title: 'Create Account — Study Sathi',
+    description: 'Create your Study Sathi account to sync study progress and Mistake Vault across devices.',
+    indexable: false,
+  },
+  '/dashboard': {
+    title: 'Study Dashboard — Study Sathi',
+    description: 'Your Study Sathi workspace for tutoring, quizzes, study packs, and progress.',
+    indexable: false,
+  },
+  '/404': {
+    title: 'Page Not Found — Study Sathi',
+    description: 'The requested page could not be found on Study Sathi.',
+    indexable: false,
+  },
+};
+
+function setMetaContent(selector: string, attribute: string, value: string) {
+  let el = document.querySelector(selector);
+  if (!el) {
+    el = document.createElement('meta');
+    if (selector.includes('property=')) {
+      const match = selector.match(/property="([^"]+)"/);
+      if (match) el.setAttribute('property', match[1]);
+    } else {
+      const match = selector.match(/name="([^"]+)"/);
+      if (match) el.setAttribute('name', match[1]);
+    }
+    document.head.appendChild(el);
+  }
+  el.setAttribute(attribute, value);
+}
+
+function PanelLoadingFallback() {
+  return (
+    <div className="min-h-[260px] flex items-center justify-center rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10">
+      <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#6B7280] dark:text-slate-400">
+        <Loader2 className="w-4 h-4 animate-spin text-[#2563EB] dark:text-[#FBBF24]" />
+        Loading workspace…
+      </div>
+    </div>
+  );
+}
 
 const DEFAULT_FOCUS_LOCK: FocusSchedule = {
-  enabled: true,
+  enabled: false,
   startTime: '19:00',
   endTime: '21:00',
   pinCode: '2082',
@@ -94,7 +287,7 @@ const DEFAULT_PROGRESS: ProgressState = {
   mistakeVault: [],
   focusLock: DEFAULT_FOCUS_LOCK,
   rewardGoal: {
-    title: 'Weekly family reward goal',
+    title: 'Set your first study goal',
     targetStreakDays: 7,
     targetXp: 500,
   },
@@ -103,308 +296,244 @@ const DEFAULT_PROGRESS: ProgressState = {
   selectedPlanId: 'free',
 };
 
-const AUTH_PATHS: AuthRoutePath[] = [
-  '/login',
-  '/signup',
-  '/forgot-password',
-  '/reset-password',
-  '/verify-email',
+const NAV_ITEMS: { id: NavTab; label: string; group: 'workspace' | 'more'; icon: typeof LayoutDashboard }[] = [
+  { id: 'overview', label: 'Overview', group: 'workspace', icon: LayoutDashboard },
+  { id: 'tutor', label: 'AI Tutor Chat', group: 'workspace', icon: Lightbulb },
+  { id: 'checker', label: 'Answer Grader', group: 'workspace', icon: ClipboardCheck },
+  { id: 'notes', label: 'Notes & Tasks', group: 'workspace', icon: FileText },
+  { id: 'packs', label: 'Study Packs', group: 'workspace', icon: Layers },
+  { id: 'mocks', label: 'Mock Quizzes', group: 'workspace', icon: ClipboardCheck },
+  { id: 'vault', label: 'Exam Vault', group: 'workspace', icon: BookOpen },
+  { id: 'labs', label: 'Interactive Labs', group: 'workspace', icon: Atom },
+  { id: 'league', label: 'League & Planner', group: 'workspace', icon: Trophy },
+  { id: 'reels', label: 'Promo Reels', group: 'more', icon: Film },
+  { id: 'settings', label: 'Settings', group: 'more', icon: Settings },
 ];
 
-const LEGACY_REDIRECTS: Record<string, string> = {
-  '/dashboard': '/app/dashboard',
-  '/tutor': '/app/ai-tutor',
-  '/checker': '/app/ai-tutor',
-  '/packs': '/app/study-packs',
-  '/mocks': '/app/exams',
-  '/vault': '/app/question-bank',
-  '/focus': '/app/focus',
-  '/progress': '/app/progress',
-  '/calendar': '/app/calendar',
-  '/settings': '/app/settings',
-  '/parents': '/parent/dashboard',
-  '/parent': '/parent/dashboard',
-  '/teacher': '/teacher/dashboard',
-  '/admin': '/admin/dashboard',
-  '/launch': '/admin/dashboard',
+const TAB_TITLES: Record<NavTab, string> = {
+  overview: 'Overview',
+  tutor: 'AI Tutor Chat',
+  checker: 'Answer Sheet Grader',
+  notes: 'Notes & Homework Tasks',
+  packs: 'Study Packs & Mistake Vault',
+  mocks: 'Mock Quizzes',
+  vault: 'Sure-Shot Exam Vault',
+  labs: 'Interactive Labs',
+  league: 'Leaderboard & Exam Planner',
+  reels: 'Social Media Reels',
+  settings: 'Settings',
 };
 
-function normalizePath(raw: string): string {
-  const clean = (raw || '/').split('?')[0].split('#')[0].replace(/\/+$/, '');
-  return clean === '' ? '/' : clean.toLowerCase();
+function getTodayKey(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
-function isPublicPath(path: string): path is PublicPath {
-  return PUBLIC_PATHS.includes(path as PublicPath);
+function isYesterday(dayKey: string): boolean {
+  const y = new Date();
+  y.setDate(y.getDate() - 1);
+  const yy = y.getFullYear();
+  const mm = String(y.getMonth() + 1).padStart(2, '0');
+  const dd = String(y.getDate()).padStart(2, '0');
+  return dayKey === `${yy}-${mm}-${dd}`;
 }
 
-function isAuthPath(path: string): path is AuthRoutePath {
-  return AUTH_PATHS.includes(path as AuthRoutePath);
-}
-
-function isStudentAppPath(path: string): path is StudentAppPath {
-  return STUDENT_APP_PATHS.includes(path as StudentAppPath);
-}
-
-function isProtectedPortalPath(path: string): boolean {
-  return (
-    isStudentAppPath(path) ||
-    path === '/parent/dashboard' ||
-    path === '/teacher/dashboard'
-  );
-}
-
-function getDashboardPathForRole(accountRole: AccountRole): string {
-  if (accountRole === 'parent') return '/parent/dashboard';
-  if (accountRole === 'teacher') return '/teacher/dashboard';
-  return '/app/dashboard';
-}
-
-function getSafeNextPath(search: string): string | null {
+function readJson<T>(key: string, fallback: T): T {
   try {
-    const params = new URLSearchParams(search);
-    const raw = params.get('next');
-    if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return null;
-    const norm = normalizePath(raw);
-    if (AUTH_PATHS.includes(norm as AuthRoutePath)) return null;
-    return raw;
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
   } catch {
-    return null;
+    return fallback;
   }
 }
 
 export default function App() {
-  const [routePath, setRoutePath] = useState<string>(() => {
-    if (typeof window === 'undefined') return '/';
-    const norm = normalizePath(window.location.pathname);
-    return LEGACY_REDIRECTS[norm] || norm;
-  });
-
-  const navigate = useCallback((to: string) => {
-    const rawPath = to.split('?')[0].split('#')[0];
-    const queryAndHash = to.slice(rawPath.length);
-    const norm = normalizePath(rawPath);
-    const resolved = LEGACY_REDIRECTS[norm] || norm;
-    const targetUrl = `${resolved}${queryAndHash}`;
-
-    if (
-      typeof window !== 'undefined' &&
-      `${window.location.pathname}${window.location.search}${window.location.hash}` !== targetUrl
-    ) {
-      window.history.pushState({}, '', targetUrl);
-    }
-    setRoutePath(resolved);
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'auto' });
-    }
-  }, []);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const currentNorm = normalizePath(window.location.pathname);
-    const mapped = LEGACY_REDIRECTS[currentNorm];
-    if (mapped) {
-      window.history.replaceState({}, '', `${mapped}${window.location.search}${window.location.hash}`);
-    }
-    const onPopState = () => {
-      const next = normalizePath(window.location.pathname);
-      setRoutePath(LEGACY_REDIRECTS[next] || next);
-    };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, []);
-
-  useEffect(() => {
-    applyRouteSeo(routePath);
-  }, [routePath]);
-
   const [theme, setTheme] = useState<ThemeMode>(() => {
     try {
-      const saved = localStorage.getItem('study-sahi-theme');
-      return saved === 'night' ? 'night' : 'day';
+      return localStorage.getItem(THEME_KEY) === 'night' ? 'night' : 'day';
     } catch {
       return 'day';
     }
   });
 
-  const [gradeBand, setGradeBand] = useState<GradeBand>('9-10');
-  const [role, setRole] = useState<AccountRole>(() => {
+  const initialRoute = useMemo(
+    () =>
+      typeof window !== 'undefined'
+        ? parsePathname(window.location.pathname)
+        : parsePathname('/'),
+    [],
+  );
+
+  const [view, setView] = useState<AppView>(initialRoute.view);
+  const [infoPage, setInfoPage] = useState<InfoPageKind>(initialRoute.infoPage);
+  const [authGateMode, setAuthGateMode] = useState<'signin' | 'signup'>(initialRoute.authMode);
+  const [privacyAck, setPrivacyAck] = useState<boolean>(() => {
     try {
-      const saved = localStorage.getItem(ROLE_STORAGE_KEY);
-      if (saved === 'parent' || saved === 'teacher') return saved;
+      return localStorage.getItem(PRIVACY_ACK_KEY) === '1';
     } catch {
-      // Ignore storage error
+      return false;
     }
-    return 'student';
   });
+  const [vibeMode, setVibeMode] = useState<VibeMode>('student');
+  const [activeTab, setActiveTab] = useState<NavTab>('overview');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_COLLAPSE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [localGuestMode, setLocalGuestMode] = useState(false);
+  const [indexedChats, setIndexedChats] = useState<ChatConversation[]>([]);
+  const [indexedNotes, setIndexedNotes] = useState<StudyNote[]>([]);
+  const [indexedTasks, setIndexedTasks] = useState<StudyTask[]>([]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(ROLE_STORAGE_KEY, role);
+      localStorage.setItem(SIDEBAR_COLLAPSE_KEY, sidebarCollapsed ? '1' : '0');
     } catch {
       // Ignore storage error
     }
-  }, [role]);
+  }, [sidebarCollapsed]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        if (view === 'dashboard') {
+          e.preventDefault();
+          setSearchOpen((prev) => !prev);
+        }
+      }
+      if (e.key === 'Escape' && searchOpen) {
+        setSearchOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [view, searchOpen]);
+
+  const navigatePath = useCallback((path: string, replace = false) => {
+    const parsed = parsePathname(path);
+    setView(parsed.view);
+    setInfoPage(parsed.infoPage);
+    if (parsed.view === 'auth') {
+      setAuthGateMode(parsed.authMode);
+    }
+    if (typeof window !== 'undefined' && window.location.pathname !== path) {
+      if (replace) {
+        window.history.replaceState({}, '', path);
+      } else {
+        window.history.pushState({}, '', path);
+      }
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const parsed = parsePathname(window.location.pathname);
+      setView(parsed.view);
+      setInfoPage(parsed.infoPage);
+      if (parsed.view === 'auth') {
+        setAuthGateMode(parsed.authMode);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // Sync per-route title, meta description, Open Graph, canonical URL, and robots directive
+  useEffect(() => {
+    const key =
+      view === 'landing'
+        ? '/'
+        : view === 'pricing'
+          ? '/pricing'
+          : view === 'brand'
+            ? '/brand'
+            : view === 'auth'
+              ? authGateMode === 'signup'
+                ? '/signup'
+                : '/login'
+              : view === 'dashboard'
+                ? '/dashboard'
+                : infoPage === 'not-found'
+                  ? '/404'
+                  : `/${infoPage}`;
+    const meta = ROUTE_META[key] || ROUTE_META['/404'];
+    document.title = meta.title;
+    setMetaContent('meta[name="description"]', 'content', meta.description);
+    setMetaContent('meta[property="og:title"]', 'content', meta.title);
+    setMetaContent('meta[property="og:description"]', 'content', meta.description);
+    setMetaContent('meta[name="twitter:title"]', 'content', meta.title);
+    setMetaContent('meta[name="twitter:description"]', 'content', meta.description);
+    setMetaContent(
+      'meta[name="robots"]',
+      'content',
+      meta.indexable ? 'index, follow, max-image-preview:large, max-snippet:-1' : 'noindex, nofollow',
+    );
+    const canonicalHref = `${window.location.origin}${key === '/404' ? window.location.pathname : key}`;
+    let canonical = document.querySelector('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonical);
+    }
+    canonical.setAttribute('href', canonicalHref);
+    setMetaContent('meta[property="og:url"]', 'content', canonicalHref);
+  }, [view, authGateMode, infoPage]);
+
+  const dismissPrivacyNotice = () => {
+    setPrivacyAck(true);
+    try {
+      localStorage.setItem(PRIVACY_ACK_KEY, '1');
+    } catch {
+      // Ignore storage error
+    }
+  };
+
+  const [gradeBand, setGradeBand] = useState<GradeBand>('9-10');
+  const [workbenchTab, setWorkbenchTab] = useState<'tutor' | 'checker'>('tutor');
 
   const [progress, setProgress] = useState<ProgressState>(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<ProgressState>;
-        return {
-          ...DEFAULT_PROGRESS,
-          ...parsed,
-          focusLock: {
-            ...DEFAULT_FOCUS_LOCK,
-            ...(parsed.focusLock ?? {}),
-            blockedApps: {
-              ...DEFAULT_FOCUS_LOCK.blockedApps,
-              ...(parsed.focusLock?.blockedApps ?? {}),
-            },
-          },
-          rewardGoal: {
-            ...DEFAULT_PROGRESS.rewardGoal,
-            ...(parsed.rewardGoal ?? {}),
-          },
-          mistakeVault: Array.isArray(parsed.mistakeVault) ? parsed.mistakeVault : [],
-          masteredFlashcards: Array.isArray(parsed.masteredFlashcards)
-            ? parsed.masteredFlashcards
-            : [],
-        };
-      }
-    } catch {
-      // Ignore storage error
-    }
-    return DEFAULT_PROGRESS;
-  });
-
-  const [activityLog, setActivityLog] = useState<ActivityEvent[]>(() => {
-    try {
-      const raw = localStorage.getItem(ACTIVITY_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {
-      // Ignore storage error
-    }
-    return [];
-  });
-
-  const [quizHistory, setQuizHistory] = useState<QuizAttempt[]>(() => {
-    try {
-      const raw = localStorage.getItem(QUIZ_HISTORY_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {
-      // Ignore storage error
-    }
-    return [];
-  });
-
-  const [tasks, setTasks] = useState<LocalTask[]>(() => {
-    try {
-      const raw = localStorage.getItem(TASKS_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {
-      // Ignore storage error
-    }
-    return [];
-  });
-
-  const [sessions, setSessions] = useState<LocalFocusSession[]>(() => {
-    try {
-      const raw = localStorage.getItem(SESSIONS_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {
-      // Ignore storage error
-    }
-    return [];
-  });
-
-  const [practicedSureShotIds, setPracticedSureShotIds] = useState<string[]>(() => {
-    try {
-      const raw = localStorage.getItem('study-sahi-sureshot-v1');
-      if (raw) return JSON.parse(raw);
-    } catch {
-      // Ignore storage error
-    }
-    return [];
-  });
-
-  useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'night') root.classList.add('dark');
-    else root.classList.remove('dark');
-    try {
-      localStorage.setItem('study-sahi-theme', theme);
-    } catch {
-      // Ignore storage error
-    }
-  }, [theme]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
-    } catch {
-      // Ignore storage error
-    }
-  }, [progress]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(ACTIVITY_STORAGE_KEY, JSON.stringify(activityLog.slice(0, 60)));
-    } catch {
-      // Ignore storage error
-    }
-  }, [activityLog]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(QUIZ_HISTORY_STORAGE_KEY, JSON.stringify(quizHistory.slice(-40)));
-    } catch {
-      // Ignore storage error
-    }
-  }, [quizHistory]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(tasks.slice(0, 100)));
-    } catch {
-      // Ignore storage error
-    }
-  }, [tasks]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(sessions.slice(0, 100)));
-    } catch {
-      // Ignore storage error
-    }
-  }, [sessions]);
-
-  const recordActivity = useCallback(
-    (type: ActivityEvent['type'], title: string, detail: string) => {
-      setActivityLog((prev) => [
-        {
-          id: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          type,
-          title,
-          detail,
-          timestamp: Date.now(),
+    const parsed = readJson<Partial<ProgressState> | null>(STORAGE_KEY, null);
+    if (!parsed) return DEFAULT_PROGRESS;
+    return {
+      ...DEFAULT_PROGRESS,
+      ...parsed,
+      focusLock: {
+        ...DEFAULT_FOCUS_LOCK,
+        ...(parsed.focusLock ?? {}),
+        blockedApps: {
+          ...DEFAULT_FOCUS_LOCK.blockedApps,
+          ...(parsed.focusLock?.blockedApps ?? {}),
         },
-        ...prev.slice(0, 59),
-      ]);
-    },
-    [],
+      },
+      rewardGoal: {
+        ...DEFAULT_PROGRESS.rewardGoal,
+        ...(parsed.rewardGoal ?? {}),
+      },
+      chaptersPracticed: Array.isArray(parsed.chaptersPracticed) ? parsed.chaptersPracticed : [],
+      masteredFlashcards: Array.isArray(parsed.masteredFlashcards) ? parsed.masteredFlashcards : [],
+      mistakeVault: Array.isArray(parsed.mistakeVault) ? parsed.mistakeVault : [],
+    };
+  });
+
+  const [quizHistory, setQuizHistory] = useState<QuizAttempt[]>(() =>
+    readJson<QuizAttempt[]>(QUIZ_HISTORY_KEY, []),
+  );
+  const [activityLog, setActivityLog] = useState<ActivityEvent[]>(() =>
+    readJson<ActivityEvent[]>(ACTIVITY_KEY, []),
+  );
+  const [practicedSureShotIds, setPracticedSureShotIds] = useState<string[]>(() =>
+    readJson<string[]>(SURESHOT_KEY, []),
   );
 
   const [queuedPrompt, setQueuedPrompt] = useState<{
@@ -413,70 +542,167 @@ export default function App() {
     imageDataUrl?: string;
     nonce: number;
   } | null>(null);
-  const [tutorTab, setTutorTab] = useState<'tutor' | 'checker'>('tutor');
 
   const [trialModalState, setTrialModalState] = useState<{
     open: boolean;
     planId?: string;
     sibling?: boolean;
   }>({ open: false });
-  const [focusTimerModalOpen, setFocusTimerModalOpen] = useState(false);
-  const [accountModalOpen, setAccountModalOpen] = useState(false);
-  const [adminModalOpen, setAdminModalOpen] = useState(false);
-  const [legalModal, setLegalModal] = useState<{ open: boolean; tab: 'privacy' | 'terms' }>({
-    open: false,
-    tab: 'privacy',
-  });
+  const [focusTimerOpen, setFocusTimerOpen] = useState(false);
+  const [teacherPortalOpen, setTeacherPortalOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<'signin' | 'signup'>('signin');
+  const [adminPanelOpen, setAdminPanelOpen] = useState(false);
   const [esewaState, setEsewaState] = useState<{
     open: boolean;
     planName: string;
     amountNpr: number;
-  }>({ open: false, planName: 'Board Pro', amountNpr: 399 });
+  }>({ open: false, planName: 'Plus', amountNpr: 299 });
+
+  const [accountRole, setAccountRole] = useState<AccountRole>(() => {
+    try {
+      const saved = localStorage.getItem(ROLE_KEY);
+      if (saved === 'parent' || saved === 'teacher') return saved;
+    } catch {
+      // Ignore storage error
+    }
+    return 'student';
+  });
+
   const [proStatus, setProStatus] = useState<{
     isPro: boolean;
     proPlan: string | null;
     pendingCount: number;
   }>({ isPro: false, proPlan: null, pendingCount: 0 });
+
   const [lastPaymentEmail, setLastPaymentEmail] = useState<string | null>(() => {
     try {
-      return localStorage.getItem('study-sathi-last-email');
+      return localStorage.getItem(LAST_EMAIL_KEY);
     } catch {
       return null;
     }
   });
 
-  // Firebase Auth + Firestore live sync
+  // Auth & Firestore sync state
   const [cloudUser, setCloudUser] = useState<User | null>(null);
+  const userScopeKey = cloudUser?.uid || 'local';
+
+  useEffect(() => {
+    setIndexedChats(loadUserConversations(userScopeKey));
+    setIndexedNotes(loadUserNotes(userScopeKey));
+    setIndexedTasks(loadUserTasks(userScopeKey));
+  }, [userScopeKey]);
   const [authReady, setAuthReady] = useState(false);
-  const [roleResolvedUid, setRoleResolvedUid] = useState<string | null>(null);
   const [cloudStatus, setCloudStatus] = useState<'local' | 'syncing' | 'synced' | 'error'>('local');
   const [lastSyncedLabel, setLastSyncedLabel] = useState<string | null>(null);
   const hydratedUidRef = useRef<string | null>(null);
-  const latestStateRef = useRef({ gradeBand, progress, role });
+  const latestStateRef = useRef({ gradeBand, progress });
+  const notifRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    latestStateRef.current = { gradeBand, progress, role };
-  }, [gradeBand, progress, role]);
+    latestStateRef.current = { gradeBand, progress };
+  }, [gradeBand, progress]);
+
+  // Close notification dropdown on outside click
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+    };
+    if (notifOpen) {
+      document.addEventListener('mousedown', onDocClick);
+    }
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [notifOpen]);
+
+  // Persist theme & local data
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'night');
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // Ignore storage write issues
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+    } catch {
+      // Ignore storage write issues
+    }
+  }, [progress]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(QUIZ_HISTORY_KEY, JSON.stringify(quizHistory));
+    } catch {
+      // Ignore storage write issues
+    }
+  }, [quizHistory]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(ACTIVITY_KEY, JSON.stringify(activityLog));
+    } catch {
+      // Ignore storage write issues
+    }
+  }, [activityLog]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SURESHOT_KEY, JSON.stringify(practicedSureShotIds));
+    } catch {
+      // Ignore storage write issues
+    }
+  }, [practicedSureShotIds]);
+
+  const recordActivity = useCallback(
+    (type: ActivityEvent['type'], title: string, detail: string) => {
+      const evt: ActivityEvent = {
+        id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        type,
+        title,
+        detail,
+        timestamp: Date.now(),
+      };
+      setActivityLog((prev) => [evt, ...prev].slice(0, 40));
+    },
+    [],
+  );
+
+  const computeNextStreak = useCallback((currentStreak: number): number => {
+    const today = getTodayKey();
+    try {
+      const last = localStorage.getItem(LAST_ACTIVE_DAY_KEY);
+      if (last === today) {
+        return Math.max(1, currentStreak);
+      }
+      localStorage.setItem(LAST_ACTIVE_DAY_KEY, today);
+      if (last && isYesterday(last)) {
+        return currentStreak + 1;
+      }
+      return 1;
+    } catch {
+      return Math.max(1, currentStreak);
+    }
+  }, []);
 
   const formatSyncTime = () => {
     const now = new Date();
-    return `Last synced ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    return `Synced ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
   };
 
   const syncNowToCloud = useCallback(
-    async (
-      userToSync: User,
-      grade: GradeBand,
-      state: ProgressState,
-      accountRole: AccountRole = latestStateRef.current.role,
-    ) => {
+    async (userToSync: User, grade: GradeBand, state: ProgressState) => {
       if (!userToSync.emailVerified) {
         setCloudStatus('local');
         return;
       }
       setCloudStatus('syncing');
       try {
-        await saveStudyProfileToCloud(userToSync, grade, state, accountRole);
+        await saveStudyProfileToCloud(userToSync, grade, state);
         setCloudStatus('synced');
         setLastSyncedLabel(formatSyncTime());
       } catch {
@@ -486,36 +712,36 @@ export default function App() {
     [],
   );
 
+  // Firebase Auth listener & real Firestore hydration
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (user) => {
       setCloudUser(user);
       setAuthReady(true);
       if (!user) {
         hydratedUidRef.current = null;
-        setRoleResolvedUid(null);
         setCloudStatus('local');
         setLastSyncedLabel(null);
         return;
       }
 
+      setLocalGuestMode(false);
+      setView((prev) => {
+        if (prev === 'auth') {
+          if (typeof window !== 'undefined' && window.location.pathname !== '/dashboard') {
+            window.history.replaceState({}, '', '/dashboard');
+          }
+          return 'dashboard';
+        }
+        return prev;
+      });
       void (async () => {
         setCloudStatus('syncing');
         try {
           const remote = await loadStudyProfileFromCloud(user.uid);
           if (remote) {
             const validGrades: GradeBand[] = ['1-5', '6-8', '9-10', '11-12'];
-            if (
-              typeof remote.gradeBand === 'string' &&
-              validGrades.includes(remote.gradeBand as GradeBand)
-            ) {
+            if (typeof remote.gradeBand === 'string' && validGrades.includes(remote.gradeBand as GradeBand)) {
               setGradeBand(remote.gradeBand as GradeBand);
-            }
-            if (
-              remote.role === 'student' ||
-              remote.role === 'parent' ||
-              remote.role === 'teacher'
-            ) {
-              setRole(remote.role);
             }
             setProgress((prev) => ({
               ...prev,
@@ -523,23 +749,15 @@ export default function App() {
               streakDays: typeof remote.streakDays === 'number' ? remote.streakDays : prev.streakDays,
               coins: typeof remote.coins === 'number' ? remote.coins : prev.coins,
               completedQuizzes:
-                typeof remote.completedQuizzes === 'number'
-                  ? remote.completedQuizzes
-                  : prev.completedQuizzes,
+                typeof remote.completedQuizzes === 'number' ? remote.completedQuizzes : prev.completedQuizzes,
               doubtsSolved:
                 typeof remote.doubtsSolved === 'number' ? remote.doubtsSolved : prev.doubtsSolved,
               selectedPlanId:
-                typeof remote.selectedPlanId === 'string'
-                  ? remote.selectedPlanId
-                  : prev.selectedPlanId,
+                typeof remote.selectedPlanId === 'string' ? remote.selectedPlanId : prev.selectedPlanId,
               offlineEnabled:
-                typeof remote.offlineEnabled === 'boolean'
-                  ? remote.offlineEnabled
-                  : prev.offlineEnabled,
+                typeof remote.offlineEnabled === 'boolean' ? remote.offlineEnabled : prev.offlineEnabled,
               leagueRegistered:
-                typeof remote.leagueRegistered === 'boolean'
-                  ? remote.leagueRegistered
-                  : prev.leagueRegistered,
+                typeof remote.leagueRegistered === 'boolean' ? remote.leagueRegistered : prev.leagueRegistered,
               focusLock: {
                 ...prev.focusLock,
                 enabled:
@@ -561,10 +779,7 @@ export default function App() {
               },
               rewardGoal: {
                 ...prev.rewardGoal,
-                title:
-                  typeof remote.rewardTitle === 'string'
-                    ? remote.rewardTitle
-                    : prev.rewardGoal.title,
+                title: typeof remote.rewardTitle === 'string' ? remote.rewardTitle : prev.rewardGoal.title,
                 targetStreakDays:
                   typeof remote.rewardTargetStreak === 'number'
                     ? remote.rewardTargetStreak
@@ -578,7 +793,6 @@ export default function App() {
               user,
               latestStateRef.current.gradeBand,
               latestStateRef.current.progress,
-              latestStateRef.current.role,
             );
             setCloudStatus('synced');
             setLastSyncedLabel(formatSyncTime());
@@ -586,137 +800,42 @@ export default function App() {
             setCloudStatus('local');
           }
 
-          if (user.emailVerified) {
-            const [remoteTasks, remoteSessions, remoteAttempts] = await Promise.all([
-              loadTasksFromCloud(user.uid),
-              loadStudySessionsFromCloud(user.uid),
-              loadExamAttemptsFromCloud(user.uid),
-            ]);
-
-            if (remoteTasks.length > 0) {
-              setTasks(
-                (remoteTasks as Record<string, unknown>[]).map((t) => ({
-                  id: String(t.id),
-                  title: String(t.title || ''),
-                  subject: String(t.subject || 'General'),
-                  dueDate: String(t.dueDate || ''),
-                  completed: Boolean(t.completed),
-                })),
-              );
+          // Hydrate real Mistake Vault subcollection from Firestore
+          try {
+            const remoteMistakes = await loadMistakesFromCloud(user.uid);
+            if (Array.isArray(remoteMistakes)) {
+              setProgress((prev) => ({ ...prev, mistakeVault: remoteMistakes }));
             }
-            if (remoteSessions.length > 0) {
-              setSessions(
-                (remoteSessions as Record<string, unknown>[]).map((s) => ({
-                  id: String(s.id),
-                  subject: String(s.subject || 'Study'),
-                  durationMinutes: Number(s.durationMinutes || 0),
-                  completedAt:
-                    typeof (s.createdAt as { toMillis?: () => number } | undefined)?.toMillis ===
-                    'function'
-                      ? (s.createdAt as { toMillis: () => number }).toMillis()
-                      : Date.now(),
-                })),
-              );
-            }
-            if (remoteAttempts.length > 0) {
-              setQuizHistory(
-                (remoteAttempts as Record<string, unknown>[])
-                  .map((a) => ({
-                    id: String(a.id),
-                    topic: String(a.topic || 'Quiz'),
-                    scorePercent: Number(a.scorePercent || 0),
-                    timestamp:
-                      typeof (a.createdAt as { toMillis?: () => number } | undefined)?.toMillis ===
-                      'function'
-                        ? (a.createdAt as { toMillis: () => number }).toMillis()
-                        : Date.now(),
-                  }))
-                  .reverse(),
-              );
-            }
+          } catch {
+            // Keep local mistakes if subcollection isn't readable yet
           }
 
           hydratedUidRef.current = user.uid;
-          setRoleResolvedUid(user.uid);
         } catch {
-          setCloudStatus('error');
-          setRoleResolvedUid(user.uid);
+          setCloudStatus(user.emailVerified ? 'error' : 'local');
         }
       })();
     });
     return () => unsub();
   }, []);
 
+  // Debounced auto-save to Firestore (only when signed in + verified + hydrated)
   useEffect(() => {
-    if (!authReady || !cloudUser || hydratedUidRef.current !== cloudUser.uid) return;
-    const timer = globalThis.setTimeout(() => {
-      void syncNowToCloud(cloudUser, gradeBand, progress, role);
-    }, 2000);
-    return () => globalThis.clearTimeout(timer);
-  }, [authReady, cloudUser, gradeBand, progress, role, syncNowToCloud]);
-
-  // Strict auth-gated redirects (preserves ?next= destination, waits for authReady + role resolution)
-  useEffect(() => {
-    if (!authReady || typeof window === 'undefined') return;
-    if (!cloudUser && isProtectedPortalPath(routePath)) {
-      const intended = `${window.location.pathname}${window.location.search}`;
-      const target = `/login?next=${encodeURIComponent(intended)}`;
-      window.history.replaceState({}, '', target);
-      setRoutePath('/login');
+    if (
+      !authReady ||
+      !cloudUser ||
+      !cloudUser.emailVerified ||
+      hydratedUidRef.current !== cloudUser.uid
+    ) {
       return;
     }
-    if (
-      cloudUser &&
-      roleResolvedUid === cloudUser.uid &&
-      (routePath === '/login' || routePath === '/signup')
-    ) {
-      const nextTarget = getSafeNextPath(window.location.search) || getDashboardPathForRole(role);
-      const nextPath = normalizePath(nextTarget);
-      window.history.replaceState({}, '', nextTarget);
-      setRoutePath(nextPath);
-    }
-  }, [authReady, cloudUser, role, roleResolvedUid, routePath]);
+    const timer = globalThis.setTimeout(() => {
+      void syncNowToCloud(cloudUser, gradeBand, progress);
+    }, 2000);
+    return () => globalThis.clearTimeout(timer);
+  }, [authReady, cloudUser, gradeBand, progress, syncNowToCloud]);
 
-  const handleAuthSuccess = useCallback(
-    async (user: User, explicitRole?: AccountRole) => {
-      setCloudUser(user);
-      let resolvedRole: AccountRole = explicitRole || role;
-      if (explicitRole) {
-        setRole(explicitRole);
-        setRoleResolvedUid(user.uid);
-        if (user.emailVerified) {
-          void saveStudyProfileToCloud(
-            user,
-            latestStateRef.current.gradeBand,
-            latestStateRef.current.progress,
-            explicitRole,
-          ).catch(() => {});
-        }
-      } else {
-        try {
-          const remote = await loadStudyProfileFromCloud(user.uid);
-          if (
-            remote &&
-            (remote.role === 'student' || remote.role === 'parent' || remote.role === 'teacher')
-          ) {
-            resolvedRole = remote.role;
-            setRole(remote.role);
-          } else {
-            resolvedRole = 'student';
-          }
-        } catch {
-          resolvedRole = role;
-        }
-        setRoleResolvedUid(user.uid);
-      }
-
-      const nextTarget =
-        typeof window !== 'undefined' ? getSafeNextPath(window.location.search) : null;
-      navigate(nextTarget || getDashboardPathForRole(resolvedRole));
-    },
-    [navigate, role],
-  );
-
+  // Check real eSewa payment verification status
   const refreshProStatus = useCallback(
     async (emailOverride?: string | null) => {
       const emailToCheck = emailOverride || cloudUser?.email || lastPaymentEmail;
@@ -735,7 +854,7 @@ export default function App() {
           });
         }
       } catch {
-        // Keep previous status offline
+        // Keep previous state offline
       }
     },
     [cloudUser?.email, lastPaymentEmail],
@@ -745,64 +864,86 @@ export default function App() {
     void refreshProStatus();
   }, [refreshProStatus]);
 
-  const handleOpenEsewa = (planName: string, amountNpr: number) => {
-    setEsewaState({ open: true, planName, amountNpr });
-  };
-
+  // Study actions wired to real counters, streak, activity log, and Firestore
   const handleEarnXp = (amount: number, topic?: string) => {
     setProgress((prev) => ({
       ...prev,
       xp: prev.xp + amount,
       coins: prev.coins + Math.round(amount / 2),
       doubtsSolved: prev.doubtsSolved + 1,
+      streakDays: computeNextStreak(prev.streakDays),
       chaptersPracticed:
         topic && !prev.chaptersPracticed.includes(topic)
           ? [...prev.chaptersPracticed, topic]
           : prev.chaptersPracticed,
     }));
-    recordActivity('tutor', topic ? `Practiced ${topic}` : 'Earned study XP', `+${amount} XP`);
+    recordActivity('tutor', topic ? `Studied ${topic}` : 'Completed study step', `+${amount} XP earned`);
   };
 
   const handleMasterFlashcard = (id: string, title: string) => {
+    let added = false;
     setProgress((prev) => {
       if (prev.masteredFlashcards.includes(id)) return prev;
+      added = true;
       return {
         ...prev,
         masteredFlashcards: [...prev.masteredFlashcards, id],
         xp: prev.xp + 15,
         coins: prev.coins + 8,
+        streakDays: computeNextStreak(prev.streakDays),
         chaptersPracticed: prev.chaptersPracticed.includes(title)
           ? prev.chaptersPracticed
           : [...prev.chaptersPracticed, title],
       };
     });
-    recordActivity('flashcard', 'Mastered flashcard', title);
+    if (added) {
+      recordActivity('flashcard', 'Flashcard mastered', `${title} · +15 XP`);
+    }
   };
 
   const handleAddMistake = (item: Omit<MistakeItem, 'id' | 'addedAt' | 'mastered'>) => {
+    const newItem: MistakeItem = {
+      ...item,
+      id: `mv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      addedAt: Date.now(),
+      mastered: false,
+    };
+    let inserted = false;
     setProgress((prev) => {
       const exists = prev.mistakeVault.some(
         (m) => m.question.toLowerCase() === item.question.toLowerCase() && !m.mastered,
       );
       if (exists) return prev;
+      inserted = true;
       return {
         ...prev,
-        mistakeVault: [
-          { ...item, id: `mv-${Date.now()}`, addedAt: Date.now(), mastered: false },
-          ...prev.mistakeVault,
-        ],
+        mistakeVault: [newItem, ...prev.mistakeVault],
       };
     });
-    recordActivity('mistake', 'Saved to Mistake Vault', item.subject);
+    if (inserted) {
+      recordActivity('mistake', 'Saved to Mistake Vault', item.subject);
+      if (cloudUser?.emailVerified && hydratedUidRef.current === cloudUser.uid) {
+        void createMistakeInCloud(cloudUser, newItem).catch(() => {
+          // Local copy remains saved
+        });
+      }
+    }
   };
 
   const handleMasterMistake = (id: string) => {
     setProgress((prev) => ({
       ...prev,
+      streakDays: computeNextStreak(prev.streakDays),
       mistakeVault: prev.mistakeVault.map((m) =>
-        m.id === id ? { ...m, mastered: !m.mastered } : m,
+        m.id === id ? { ...m, mastered: true, nextReviewLabel: 'Mastered' } : m,
       ),
     }));
+    recordActivity('mistake', 'Mistake mastered', 'Marked reviewed in vault');
+    if (cloudUser?.emailVerified && hydratedUidRef.current === cloudUser.uid) {
+      void updateMistakeInCloud(cloudUser, id, true, 'Mastered').catch(() => {
+        // Local update remains saved
+      });
+    }
   };
 
   const handleRemoveMistake = (id: string) => {
@@ -810,528 +951,955 @@ export default function App() {
       ...prev,
       mistakeVault: prev.mistakeVault.filter((m) => m.id !== id),
     }));
+    recordActivity('mistake', 'Removed mistake item', 'Cleared from Mistake Vault');
+    if (cloudUser?.emailVerified && hydratedUidRef.current === cloudUser.uid) {
+      void deleteMistakeInCloud(cloudUser, id).catch(() => {
+        // Local removal remains saved
+      });
+    }
   };
 
   const handleQuizComplete = (scorePercent: number, topic: string) => {
+    const attempt: QuizAttempt = {
+      id: `qz-${Date.now()}`,
+      topic,
+      scorePercent: Math.max(0, Math.min(100, Math.round(scorePercent))),
+      timestamp: Date.now(),
+    };
+    setQuizHistory((prev) => [...prev, attempt].slice(-30));
     setProgress((prev) => ({
       ...prev,
       completedQuizzes: prev.completedQuizzes + 1,
+      streakDays: computeNextStreak(prev.streakDays),
     }));
-    setQuizHistory((prev) => [
-      ...prev.slice(-39),
-      { id: `quiz-${Date.now()}`, topic, scorePercent, timestamp: Date.now() },
-    ]);
-    recordActivity('quiz', `Completed quiz: ${topic}`, `Scored ${scorePercent}%`);
-    if (cloudUser?.emailVerified) {
-      void saveExamAttemptToCloud(cloudUser.uid, topic, gradeBand, scorePercent).catch(() => {});
-    }
+    recordActivity('quiz', `Quiz completed: ${topic}`, `Scored ${attempt.scorePercent}%`);
   };
 
   const handleToggleSureShot = (id: string, chapter: string) => {
     setPracticedSureShotIds((prev) => {
       const exists = prev.includes(id);
       const next = exists ? prev.filter((item) => item !== id) : [...prev, id];
-      try {
-        localStorage.setItem('study-sahi-sureshot-v1', JSON.stringify(next));
-      } catch {
-        // Ignore storage error
+      if (!exists) {
+        handleEarnXp(10, chapter);
       }
-      if (!exists) handleEarnXp(10, chapter);
       return next;
     });
   };
 
-  const handleCompleteFocusSession = (subject: string, durationMinutes: number) => {
-    const entry: LocalFocusSession = {
-      id: `sess-${Date.now()}`,
-      subject,
-      durationMinutes,
-      completedAt: Date.now(),
-    };
-    setSessions((prev) => [entry, ...prev.slice(0, 99)]);
-    handleEarnXp(Math.max(10, durationMinutes * 2), `Focus: ${subject}`);
-    recordActivity('timer', `Focus session: ${subject}`, `${durationMinutes} minutes completed`);
-    if (cloudUser?.emailVerified) {
-      void saveStudySessionToCloud(cloudUser.uid, subject, durationMinutes).catch(() => {});
-    }
+  const handleAskWithHints = (question: string) => {
+    setWorkbenchTab('tutor');
+    setActiveTab('tutor');
+    setQueuedPrompt({
+      text: question,
+      language: 'both',
+      nonce: Date.now(),
+    });
   };
 
-  const handleAddTask = (title: string, subject: string, dueDate: string) => {
-    const tempId = `task-${Date.now()}`;
-    setTasks((prev) => [{ id: tempId, title, subject, dueDate, completed: false }, ...prev]);
-    recordActivity('settings', 'Added study task', `${title} · Due ${dueDate}`);
-    if (cloudUser?.emailVerified) {
-      void saveTaskToCloud(cloudUser.uid, title, subject, dueDate)
-        .then((realId) => {
-          setTasks((prev) => prev.map((t) => (t.id === tempId ? { ...t, id: realId } : t)));
-        })
-        .catch(() => {});
+  const handleNavigateOverviewTab = (
+    target: 'tutor' | 'checker' | 'packs' | 'mocks' | 'vault' | 'league' | 'settings',
+  ) => {
+    if (target === 'checker') {
+      setWorkbenchTab('checker');
+      setActiveTab('tutor');
+      return;
     }
+    if (target === 'tutor') {
+      setWorkbenchTab('tutor');
+    }
+    setActiveTab(target);
   };
 
-  const handleToggleTask = (id: string) => {
-    let nextCompleted = false;
-    setTasks((prev) =>
-      prev.map((t) => {
-        if (t.id !== id) return t;
-        nextCompleted = !t.completed;
-        return { ...t, completed: nextCompleted };
-      }),
-    );
-    if (cloudUser?.emailVerified) {
-      void toggleTaskInCloud(cloudUser.uid, id, nextCompleted).catch(() => {});
-    }
-  };
-
-  const handleDeleteTask = (id: string) => {
-    setTasks((prev) => prev.filter((t) => t.id !== id));
-    if (cloudUser?.emailVerified) {
-      void deleteTaskFromCloud(cloudUser.uid, id).catch(() => {});
-    }
-  };
-
-  const handleClearLocalData = () => {
-    setProgress(DEFAULT_PROGRESS);
-    setPracticedSureShotIds([]);
-    setActivityLog([]);
-    setQuizHistory([]);
-    setTasks([]);
-    setSessions([]);
-    setLastPaymentEmail(null);
+  const handleChangeAccountRole = (nextRole: AccountRole) => {
+    setAccountRole(nextRole);
     try {
-      localStorage.removeItem(STORAGE_KEY);
-      localStorage.removeItem('study-sahi-sureshot-v1');
-      localStorage.removeItem('study-sathi-last-email');
-      localStorage.removeItem(ACTIVITY_STORAGE_KEY);
-      localStorage.removeItem(QUIZ_HISTORY_STORAGE_KEY);
-      localStorage.removeItem(TASKS_STORAGE_KEY);
-      localStorage.removeItem(SESSIONS_STORAGE_KEY);
+      localStorage.setItem(ROLE_KEY, nextRole);
     } catch {
       // Ignore storage error
+    }
+    recordActivity('settings', 'Updated account role', `Switched to ${nextRole}`);
+  };
+
+  const handleUpdateDisplayName = async (nextName: string) => {
+    if (!cloudUser) return;
+    await updateUserDisplayName(cloudUser, nextName);
+    recordActivity('settings', 'Updated display name', nextName);
+    await syncNowToCloud(cloudUser, gradeBand, progress);
+  };
+
+  const handleResendVerification = async () => {
+    if (!cloudUser) return;
+    await sendVerificationEmailToUser(cloudUser);
+    recordActivity('settings', 'Verification email sent', cloudUser.email || '');
+  };
+
+  const handleCloudSignOut = async () => {
+    await signOutUser();
+    setLocalGuestMode(false);
+    setActiveTab('overview');
+    navigatePath('/');
+  };
+
+  const handleResetLocalData = () => {
+    setProgress(DEFAULT_PROGRESS);
+    setQuizHistory([]);
+    setActivityLog([]);
+    setPracticedSureShotIds([]);
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(QUIZ_HISTORY_KEY);
+      localStorage.removeItem(ACTIVITY_KEY);
+      localStorage.removeItem(SURESHOT_KEY);
+      localStorage.removeItem(LAST_ACTIVE_DAY_KEY);
+    } catch {
+      // Ignore storage errors
     }
   };
 
   const handleExportData = () => {
     const payload = {
       exportedAt: new Date().toISOString(),
+      app: 'Study Sathi',
       gradeBand,
-      role,
+      role: accountRole,
       progress,
-      practicedSureShotIds,
       quizHistory,
       activityLog,
-      tasks,
-      sessions,
+      practicedSureShotIds,
+      conversations: loadUserConversations(userScopeKey),
+      notes: loadUserNotes(userScopeKey),
+      tasks: loadUserTasks(userScopeKey),
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `study-sathi-export-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `study-sathi-export-${getTodayKey()}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
     URL.revokeObjectURL(url);
+    recordActivity('settings', 'Exported study data', 'Downloaded JSON backup');
   };
 
-  const handleCloudSignOut = async () => {
-    try {
-      await signOutUser();
-    } catch {
-      // Ignore sign-out failure offline
+  const bestQuizScore = useMemo(() => {
+    if (quizHistory.length === 0) return 0;
+    return Math.max(...quizHistory.map((q) => q.scorePercent));
+  }, [quizHistory]);
+
+  const notifications = useMemo(() => {
+    const items: { id: string; title: string; detail: string; actionTab: NavTab }[] = [];
+    if (cloudUser && !cloudUser.emailVerified) {
+      items.push({
+        id: 'verify-email',
+        title: 'Verify your email address',
+        detail: 'Required before Firestore accepts cloud saves.',
+        actionTab: 'settings',
+      });
     }
-    if (isProtectedPortalPath(routePath)) {
-      navigate('/login');
+    if (proStatus.pendingCount > 0) {
+      items.push({
+        id: 'pending-esewa',
+        title: `${proStatus.pendingCount} eSewa payment awaiting review`,
+        detail: 'Billing status updates once verified by admin.',
+        actionTab: 'settings',
+      });
+    }
+    activityLog.slice(0, 4).forEach((evt) => {
+      items.push({
+        id: evt.id,
+        title: evt.title,
+        detail: evt.detail,
+        actionTab: evt.type === 'quiz' ? 'mocks' : evt.type === 'mistake' ? 'packs' : 'overview',
+      });
+    });
+    return items;
+  }, [cloudUser, proStatus.pendingCount, activityLog]);
+
+  const displayName =
+    cloudUser?.displayName || cloudUser?.email?.split('@')[0] || 'Student';
+  const initials = displayName
+    .split(/\s+/)
+    .map((p) => p[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+
+  const openAuthPage = (mode: 'signin' | 'signup' = 'signin') => {
+    navigatePath(mode === 'signup' ? '/signup' : '/login');
+  };
+
+  const enterDashboardOrAuth = (targetTab: NavTab = 'overview', mode: 'signin' | 'signup' = 'signup') => {
+    setActiveTab(targetTab);
+    if (cloudUser || localGuestMode) {
+      navigatePath('/dashboard');
+    } else {
+      openAuthPage(mode);
     }
   };
 
-  const handleResendVerification = async () => {
-    if (!cloudUser) return;
-    await resendVerificationEmail();
+  const handleLandingNavigate = (sectionId: string, mode?: VibeMode) => {
+    if (mode) setVibeMode(mode);
+    if (sectionId === 'studio') {
+      document.getElementById('studio')?.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    const tabMap: Record<string, NavTab> = {
+      packs: 'packs',
+      explorers: 'labs',
+      mocks: 'mocks',
+      videos: 'reels',
+      league: 'league',
+      tutor: 'tutor',
+      checker: 'tutor',
+      parent: 'settings',
+    };
+    if (sectionId === 'checker') {
+      setWorkbenchTab('checker');
+    }
+    enterDashboardOrAuth(tabMap[sectionId] || 'overview', 'signin');
   };
 
-  const handleUpdateDisplayName = async (nextName: string) => {
-    if (!cloudUser) return;
-    const updated = await updateAccountDisplayName(nextName);
-    setCloudUser(updated);
+  const handleLandingPromptSubmit = (
+    text: string,
+    language: LanguagePref = 'both',
+    imageDataUrl?: string,
+  ) => {
+    setWorkbenchTab('tutor');
+    setQueuedPrompt({
+      text: text || 'Read this textbook question photo and help me solve it with hints.',
+      language,
+      imageDataUrl,
+      nonce: Date.now(),
+    });
+    enterDashboardOrAuth('tutor', 'signin');
   };
 
-  const accountName = cloudUser
-    ? cloudUser.displayName || cloudUser.email?.split('@')[0] || 'Student'
-    : null;
+  const handleLandingQuickAction = (action: 'snap' | 'mock' | 'nepali' | 'grade') => {
+    if (action === 'snap') {
+      setWorkbenchTab('tutor');
+      enterDashboardOrAuth('tutor', 'signin');
+    } else if (action === 'mock') {
+      enterDashboardOrAuth('mocks', 'signin');
+    } else if (action === 'grade') {
+      setWorkbenchTab('checker');
+      enterDashboardOrAuth('tutor', 'signin');
+    } else {
+      handleLandingPromptSubmit(
+        gradeBand === '1-5'
+          ? 'Explain fractions using sharing momos in simple Nepali'
+          : gradeBand === '6-8'
+            ? 'Explain Class 8 Algebra Factorization in simple Nepali'
+            : gradeBand === '9-10'
+              ? 'Explain Class 10 Trigonometry sin²θ + cos²θ = 1 in simple Nepali'
+              : 'Explain Kirchhoff’s law in simple Nepali for NEB Class 12',
+        'ne',
+      );
+    }
+  };
 
-  // Real notification alerts derived strictly from live user state (zero fabricated notices)
-  const todayIso = new Date().toISOString().slice(0, 10);
-  const dueSoonTasksCount = tasks.filter(
-    (t) => !t.completed && t.dueDate && t.dueDate <= todayIso,
-  ).length;
-  const openMistakesCount = progress.mistakeVault.filter((m) => !m.mastered).length;
-  const studentAlerts = [
-    ...(cloudUser && !cloudUser.emailVerified
-      ? [
-          {
-            id: 'verify-email',
-            label: 'Verify your email address',
-            detail: 'Enable cloud sync and parent/teacher linking.',
-            targetPath: '/verify-email',
-          },
-        ]
-      : []),
-    ...(proStatus.pendingCount > 0
-      ? [
-          {
-            id: 'pending-payment',
-            label: `${proStatus.pendingCount} eSewa receipt pending review`,
-            detail: 'Verification is in progress by the admin team.',
-            targetPath: '/app/settings',
-          },
-        ]
-      : []),
-    ...(dueSoonTasksCount > 0
-      ? [
-          {
-            id: 'tasks-due',
-            label: `${dueSoonTasksCount} task${dueSoonTasksCount === 1 ? '' : 's'} due today or overdue`,
-            detail: 'Open your study calendar to review deadlines.',
-            targetPath: '/app/calendar',
-          },
-        ]
-      : []),
-    ...(openMistakesCount > 0
-      ? [
-          {
-            id: 'open-mistakes',
-            label: `${openMistakesCount} mistake${openMistakesCount === 1 ? '' : 's'} to review`,
-            detail: 'Revisit your Mistake Vault to mark them mastered.',
-            targetPath: '/app/mistake-vault',
-          },
-        ]
-      : []),
-  ];
-
-  const sharedModals = (
-    <>
-      <TrialModal
-        open={trialModalState.open}
-        initialPlanId={trialModalState.planId}
-        initialSibling={trialModalState.sibling}
-        onClose={() => setTrialModalState((prev) => ({ ...prev, open: false }))}
-        onSelectPlan={(planId) => setProgress((prev) => ({ ...prev, selectedPlanId: planId }))}
-        onPayWithEsewa={(planName, amountNpr) => {
-          setTrialModalState((prev) => ({ ...prev, open: false }));
-          handleOpenEsewa(planName, amountNpr);
-        }}
-      />
-
-      <EsewaPaymentModal
-        open={esewaState.open}
-        planName={esewaState.planName}
-        amountNpr={esewaState.amountNpr}
-        userEmail={cloudUser?.email || lastPaymentEmail}
-        onBack={() => {
-          setEsewaState((prev) => ({ ...prev, open: false }));
-          setTrialModalState((prev) => ({ ...prev, open: true }));
-        }}
-        onClose={() => setEsewaState((prev) => ({ ...prev, open: false }))}
-        onSubmitted={(submittedEmail) => {
-          setLastPaymentEmail(submittedEmail);
-          try {
-            localStorage.setItem('study-sathi-last-email', submittedEmail);
-          } catch {
-            // Ignore storage error
-          }
-          recordActivity(
-            'payment',
-            'Submitted eSewa proof',
-            `${esewaState.planName} · Rs ${esewaState.amountNpr}`,
-          );
-          void refreshProStatus(submittedEmail);
-        }}
-      />
-
-      <AdminPanelModal
-        open={adminModalOpen}
-        onClose={() => setAdminModalOpen(false)}
-        onPaymentsChanged={() => void refreshProStatus()}
-      />
-
-      <FocusSessionModal
-        open={focusTimerModalOpen}
-        onClose={() => setFocusTimerModalOpen(false)}
-        onPulseUpdate={() => {}}
-        onCompleteSprint={(subject) => handleCompleteFocusSession(subject, 25)}
-      />
-
-      <AccountSettingsModal
-        open={accountModalOpen}
-        user={cloudUser}
-        proStatus={proStatus}
-        onClose={() => setAccountModalOpen(false)}
-        onSignOut={() => void handleCloudSignOut()}
-        onUserUpdated={() => {
-          if (auth.currentUser) setCloudUser(auth.currentUser);
-        }}
-        onClearLocalData={handleClearLocalData}
-      />
-
-      <LegalModal
-        open={legalModal.open}
-        tab={legalModal.tab}
-        onChangeTab={(tab) => setLegalModal({ open: true, tab })}
-        onClose={() => setLegalModal((prev) => ({ ...prev, open: false }))}
-      />
-
-      <OfflineIndicator />
-    </>
-  );
-
-  // 1. Auth Portal (/login, /signup, /forgot-password, /reset-password, /verify-email)
-  if (isAuthPath(routePath)) {
+  // Wait for Firebase auth resolution before rendering
+  if (!authReady) {
     return (
-      <MotionConfig reducedMotion="user">
-        <AuthPages
-          path={routePath}
-          theme={theme}
-          onToggleTheme={() => setTheme((prev) => (prev === 'day' ? 'night' : 'day'))}
-          onNavigate={navigate}
-          currentUser={cloudUser}
-          onUserUpdated={setCloudUser}
-          onRoleChosen={setRole}
-          onAuthSuccess={(u, explicitRole) => void handleAuthSuccess(u, explicitRole)}
-        />
-        {sharedModals}
-      </MotionConfig>
-    );
-  }
-
-  // 2. Admin Portal (/admin/dashboard) — protected by server-verified ADMIN_PASSWORD gate
-  if (routePath === '/admin/dashboard') {
-    return (
-      <MotionConfig reducedMotion="user">
-        <AdminDashboardPage
-          theme={theme}
-          onToggleTheme={() => setTheme((prev) => (prev === 'day' ? 'night' : 'day'))}
-          onNavigate={navigate}
-        />
-        {sharedModals}
-      </MotionConfig>
-    );
-  }
-
-  // Auth loading / redirect guard for protected portals (prevents dashboard flash)
-  if (isProtectedPortalPath(routePath) && (!authReady || !cloudUser)) {
-    return (
-      <div className="min-h-screen bg-[#F8F9FA] dark:bg-[#0B1021] text-[#111827] dark:text-[#F8FAFC] flex items-center justify-center p-6">
-        <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-6 space-y-4">
-          <div className="h-5 w-40 rounded bg-slate-200 dark:bg-white/10 animate-pulse" />
-          <div className="h-3.5 w-full rounded bg-slate-100 dark:bg-white/5 animate-pulse" />
-          <div className="h-3.5 w-3/4 rounded bg-slate-100 dark:bg-white/5 animate-pulse" />
-          <p className="text-xs text-[#6B7280] dark:text-slate-400 pt-1">
-            {!authReady ? 'Checking your session…' : 'Redirecting to sign in…'}
-          </p>
-        </div>
+      <div className="min-h-screen bg-[#F8F9FA] dark:bg-[#0B1021] flex items-center justify-center">
+        <Loader2 className="w-6 h-6 animate-spin text-[#2563EB] dark:text-[#FBBF24]" />
       </div>
     );
   }
 
-  // 3. Parent Portal (/parent/dashboard)
-  if (routePath === '/parent/dashboard') {
+  // Public Pricing & Plans page
+  if (view === 'pricing') {
     return (
       <MotionConfig reducedMotion="user">
-        <ParentPortalPage
-          user={cloudUser}
-          theme={theme}
-          onToggleTheme={() => setTheme((prev) => (prev === 'day' ? 'night' : 'day'))}
-          onNavigate={navigate}
-          onOpenPlans={() => setTrialModalState({ open: true, planId: 'free', sibling: false })}
-          onSignOut={() => void handleCloudSignOut()}
-        />
-        {sharedModals}
+        <Suspense fallback={<div className="min-h-screen bg-[#F8F9FA] dark:bg-[#0B1021] flex items-center justify-center"><Loader2 className="w-6 h-6 animate-spin text-[#2563EB] dark:text-[#FBBF24]" /></div>}>
+          <PricingPage
+            theme={theme}
+            onToggleTheme={() => setTheme((prev) => (prev === 'day' ? 'night' : 'day'))}
+            onNavigate={navigatePath}
+            onStartFree={() => enterDashboardOrAuth('overview', 'signup')}
+            onSelectPaidPlan={(_planId, cycle, amountNpr, planName) => {
+              setEsewaState({
+                open: true,
+                planName: `${planName} (${cycle === 'yearly' ? 'Yearly' : 'Monthly'})`,
+                amountNpr,
+              });
+            }}
+          />
+          <EsewaPaymentModal
+            open={esewaState.open}
+            planName={esewaState.planName}
+            amountNpr={esewaState.amountNpr}
+            userEmail={cloudUser?.email || lastPaymentEmail}
+            onBack={() => setEsewaState((prev) => ({ ...prev, open: false }))}
+            onClose={() => setEsewaState((prev) => ({ ...prev, open: false }))}
+            onSubmitted={(submittedEmail) => {
+              setLastPaymentEmail(submittedEmail);
+              try {
+                localStorage.setItem(LAST_EMAIL_KEY, submittedEmail);
+              } catch {
+                // Ignore storage error
+              }
+              void refreshProStatus(submittedEmail);
+            }}
+          />
+        </Suspense>
       </MotionConfig>
     );
   }
 
-  // 4. Teacher Portal (/teacher/dashboard)
-  if (routePath === '/teacher/dashboard') {
+  // Public Brand Guidelines & Social Media Kit page
+  if (view === 'brand') {
     return (
       <MotionConfig reducedMotion="user">
-        <TeacherPortalPage
-          user={cloudUser}
-          theme={theme}
-          onToggleTheme={() => setTheme((prev) => (prev === 'day' ? 'night' : 'day'))}
-          onNavigate={navigate}
-          onSignOut={() => void handleCloudSignOut()}
-        />
-        {sharedModals}
+        <Suspense fallback={<div className="min-h-screen bg-[#F8F9FA] dark:bg-[#0B1021] flex items-center justify-center"><Loader2 className="w-6 h-6 animate-spin text-[#2563EB] dark:text-[#FBBF24]" /></div>}>
+          <BrandKitPage
+            theme={theme}
+            onToggleTheme={() => setTheme((prev) => (prev === 'day' ? 'night' : 'day'))}
+            onNavigate={navigatePath}
+          />
+        </Suspense>
       </MotionConfig>
     );
   }
 
-  // 5. Student Workspace (/app/*)
-  if (isStudentAppPath(routePath)) {
+  // Public trust, info, legal, and 404 pages
+  if (view === 'info') {
     return (
       <MotionConfig reducedMotion="user">
-        <StudentAppShell
-          currentPath={routePath}
-          onNavigate={navigate}
-          gradeBand={gradeBand}
-          onChangeGrade={setGradeBand}
+        <InfoPages
+          page={infoPage}
           theme={theme}
           onToggleTheme={() => setTheme((prev) => (prev === 'day' ? 'night' : 'day'))}
-          accountName={accountName}
-          isPro={proStatus.isPro}
-          alerts={studentAlerts}
-          onOpenAuth={() => {
-            if (cloudUser) setAccountModalOpen(true);
-            else navigate('/login');
+          onNavigate={navigatePath}
+        />
+      </MotionConfig>
+    );
+  }
+
+  // Dedicated Login / Sign Up Page (Google + Email/Password only)
+  if (view === 'auth') {
+    return (
+      <MotionConfig reducedMotion="user">
+        <AuthGate
+          theme={theme}
+          initialMode={authGateMode}
+          onToggleTheme={() => setTheme((prev) => (prev === 'day' ? 'night' : 'day'))}
+          onBackToHome={() => navigatePath('/')}
+          onContinueLocal={() => {
+            setLocalGuestMode(true);
+            navigatePath('/dashboard');
           }}
-        >
-          {routePath === '/app/dashboard' && (
-            <OverviewPanel
-              userName={accountName?.split(' ')[0] || 'Student'}
-              isSignedIn={Boolean(cloudUser)}
-              emailVerified={Boolean(cloudUser?.emailVerified)}
+        />
+      </MotionConfig>
+    );
+  }
+
+  // Original Study Sathi Landing Page with Start Free & Log In / Sign Up CTAs
+  if (view === 'landing') {
+    return (
+      <MotionConfig reducedMotion="user">
+        <div className="min-h-screen bg-[#F8F9FA] dark:bg-[#0B1021] text-[#111827] dark:text-[#F8FAFC] transition-colors duration-200">
+          <a
+            href="#main-content"
+            className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-[#2563EB] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+          >
+            Skip to main content
+          </a>
+          <Navbar
+            onOpenTrial={() => navigatePath('/pricing')}
+            onNavigate={handleLandingNavigate}
+            onOpenRoute={(path) => navigatePath(path)}
+            accountName={cloudUser ? displayName : localGuestMode ? 'Local' : null}
+            isPro={proStatus.isPro}
+            onOpenAuth={(mode) => openAuthPage(mode)}
+            onOpenDashboard={() => {
+              setActiveTab('overview');
+              navigatePath('/dashboard');
+            }}
+          />
+
+          <main id="main-content">
+            <HeroStudio
               gradeBand={gradeBand}
-              xp={progress.xp}
-              doubtsSolved={progress.doubtsSolved}
-              completedQuizzes={progress.completedQuizzes}
+              onChangeGrade={setGradeBand}
+              vibeMode={vibeMode}
+              onChangeVibe={setVibeMode}
+              theme={theme}
+              onToggleTheme={() => setTheme((prev) => (prev === 'day' ? 'night' : 'day'))}
               streakDays={progress.streakDays}
-              mistakeVault={progress.mistakeVault}
-              masteredFlashcardsCount={progress.masteredFlashcards.length}
-              practicedSureShotCount={practicedSureShotIds.length}
-              quizHistory={quizHistory}
-              activityLog={activityLog}
-              pendingPaymentsCount={proStatus.pendingCount}
-              tasks={tasks}
-              onResendVerification={handleResendVerification}
-              onNavigateTab={(tab) => {
-                if (tab === 'tutor' || tab === 'checker') {
-                  setTutorTab(tab);
-                  navigate('/app/ai-tutor');
-                } else if (tab === 'packs') {
-                  navigate('/app/study-packs');
-                } else if (tab === 'mocks') {
-                  navigate('/app/exams');
-                } else if (tab === 'vault') {
-                  navigate('/app/question-bank');
-                } else if (tab === 'flashcards') {
-                  navigate('/app/flashcards');
-                } else if (tab === 'calendar') {
-                  navigate('/app/calendar');
-                } else if (tab === 'mistake-vault') {
-                  navigate('/app/mistake-vault');
-                } else if (tab === 'settings') {
-                  navigate('/app/settings');
+              xp={progress.xp}
+              coins={progress.coins}
+              focusLockEnabled={progress.focusLock.enabled}
+              onSubmitPrompt={handleLandingPromptSubmit}
+              onQuickAction={handleLandingQuickAction}
+              onOpenReportPreview={() => enterDashboardOrAuth('overview', 'signin')}
+              onOpenFocusTimer={() => enterDashboardOrAuth('overview', 'signin')}
+              onStart={() => enterDashboardOrAuth('overview', 'signup')}
+              startLabel={cloudUser || localGuestMode ? 'Open Dashboard' : 'Start Studying Free'}
+              onOpenAuth={() =>
+                cloudUser || localGuestMode ? navigatePath('/dashboard') : openAuthPage('signin')
+              }
+              accountLabel={cloudUser ? displayName.split(' ')[0] : localGuestMode ? 'Local' : null}
+            />
+
+            <ScrollRevealManifesto />
+
+            <BentoSkillsGrid
+              onSelectCard={(target) => {
+                if (target === 'checker') {
+                  setWorkbenchTab('checker');
+                  enterDashboardOrAuth('tutor', 'signin');
+                } else if (target === 'mocks') {
+                  enterDashboardOrAuth('mocks', 'signin');
+                } else if (target === 'parent') {
+                  enterDashboardOrAuth('settings', 'signin');
                 } else {
-                  navigate('/app/dashboard');
+                  enterDashboardOrAuth('tutor', 'signin');
                 }
               }}
-              onOpenFocusTimer={() => navigate('/app/focus')}
-              onOpenAuth={() => navigate('/login')}
             />
+            <LandingPricingFaq
+              onStartFree={() => enterDashboardOrAuth('overview', 'signup')}
+              onViewPricing={() => navigatePath('/pricing')}
+              onViewBrand={() => navigatePath('/brand')}
+            />
+          </main>
+
+          <footer className="border-t border-slate-200 dark:border-white/10 py-10 px-4 sm:px-6 mt-8">
+            <div className="max-w-[1200px] mx-auto flex flex-col md:flex-row items-center justify-between gap-5 text-xs text-[#6B7280] dark:text-slate-400">
+              <div className="flex items-center gap-3">
+                <BrandMark variant="horizontal" size="sm" />
+                <span aria-hidden="true">·</span>
+                <span>Hint-first study studio for students worldwide</span>
+              </div>
+              <nav aria-label="Footer navigation" className="flex flex-wrap items-center justify-center gap-4 sm:gap-5">
+                <button
+                  type="button"
+                  onClick={() => enterDashboardOrAuth('overview', 'signup')}
+                  className="font-semibold text-[#2563EB] dark:text-[#FBBF24] hover:underline cursor-pointer"
+                >
+                  {cloudUser || localGuestMode ? 'Open Dashboard' : 'Start Free Forever'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigatePath('/pricing')}
+                  className="hover:text-[#111827] dark:hover:text-white cursor-pointer"
+                >
+                  Pricing
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigatePath('/brand')}
+                  className="hover:text-[#111827] dark:hover:text-white cursor-pointer"
+                >
+                  Brand Kit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAuthPage('signin')}
+                  className="hover:text-[#111827] dark:hover:text-white cursor-pointer"
+                >
+                  Sign In
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigatePath('/about')}
+                  className="hover:text-[#111827] dark:hover:text-white cursor-pointer"
+                >
+                  About
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigatePath('/faq')}
+                  className="hover:text-[#111827] dark:hover:text-white cursor-pointer"
+                >
+                  FAQ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigatePath('/contact')}
+                  className="hover:text-[#111827] dark:hover:text-white cursor-pointer"
+                >
+                  Contact
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigatePath('/privacy')}
+                  className="hover:text-[#111827] dark:hover:text-white cursor-pointer"
+                >
+                  Privacy
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigatePath('/terms')}
+                  className="hover:text-[#111827] dark:hover:text-white cursor-pointer"
+                >
+                  Terms
+                </button>
+              </nav>
+            </div>
+          </footer>
+
+          {!privacyAck && (
+            <div
+              role="region"
+              aria-label="Essential storage notice"
+              className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 sm:max-w-md z-40 rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/15 shadow-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3 text-xs"
+            >
+              <p className="text-[#4B5563] dark:text-slate-300 leading-relaxed flex-1">
+                Study Sathi uses essential browser storage for theme and study progress—no ad trackers.{' '}
+                <button
+                  type="button"
+                  onClick={() => navigatePath('/privacy')}
+                  className="underline font-semibold text-[#2563EB] dark:text-[#FBBF24] cursor-pointer"
+                >
+                  Privacy Policy
+                </button>
+              </p>
+              <button
+                type="button"
+                onClick={dismissPrivacyNotice}
+                className="shrink-0 px-3.5 py-2 rounded-lg bg-[#111827] dark:bg-[#FBBF24] text-white dark:text-[#0B1021] font-semibold cursor-pointer"
+              >
+                Got it
+              </button>
+            </div>
           )}
 
-          {routePath === '/app/ai-tutor' && (
-            <AiHomeworkWorkspace
-              gradeBand={gradeBand}
-              activeTab={tutorTab}
-              onChangeTab={setTutorTab}
-              queuedPrompt={queuedPrompt}
-              onEarnXp={handleEarnXp}
-            />
+          <OfflineIndicator />
+        </div>
+      </MotionConfig>
+    );
+  }
+
+  const selectTab = (tab: NavTab) => {
+    setActiveTab(tab);
+    setMobileMenuOpen(false);
+  };
+
+  const SidebarContent = (
+    <div className="flex flex-col h-full">
+      {/* Brand */}
+      <div className={`h-16 ${sidebarCollapsed ? 'px-2 justify-center' : 'px-4 justify-between'} flex items-center border-b border-slate-200 dark:border-white/10 shrink-0`}>
+        <button
+          type="button"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            navigatePath('/');
+          }}
+          className="inline-flex items-center cursor-pointer text-left"
+          title="Back to landing page"
+        >
+          <BrandMark variant={sidebarCollapsed ? 'symbol' : 'horizontal'} size="sm" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-label="Close sidebar"
+          className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Nav Links */}
+      <nav aria-label="Dashboard navigation" className="flex-1 overflow-y-auto px-2.5 py-4 space-y-5">
+        <div className="space-y-1">
+          {!sidebarCollapsed && (
+            <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
+              Workspace
+            </div>
           )}
+          {NAV_ITEMS.filter((i) => i.group === 'workspace').map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                title={item.label}
+                aria-current={active ? 'page' : undefined}
+                onClick={() => selectTab(item.id)}
+                className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center px-2' : 'gap-2.5 px-2.5'} py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#EFF6FF] dark:bg-[#1E294D] text-[#1D4ED8] dark:text-[#FBBF24]'
+                    : 'text-[#4B5563] dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+              </button>
+            );
+          })}
+        </div>
 
-          {routePath === '/app/study-packs' && (
-            <StudyPackHub
-              gradeBand={gradeBand}
-              masteredFlashcards={progress.masteredFlashcards}
-              mistakeVault={progress.mistakeVault}
-              offlineEnabled={progress.offlineEnabled}
-              onMasterFlashcard={handleMasterFlashcard}
-              onAddMistake={handleAddMistake}
-              onMasterMistake={handleMasterMistake}
-              onRemoveMistake={handleRemoveMistake}
-              onEarnXp={handleEarnXp}
-              onToggleOffline={() =>
-                setProgress((prev) => ({ ...prev, offlineEnabled: !prev.offlineEnabled }))
-              }
-            />
+        <div className="space-y-1">
+          {!sidebarCollapsed && (
+            <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
+              Media &amp; Account
+            </div>
           )}
+          {NAV_ITEMS.filter((i) => i.group === 'more').map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                title={item.label}
+                aria-current={active ? 'page' : undefined}
+                onClick={() => selectTab(item.id)}
+                className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center px-2' : 'gap-2.5 px-2.5'} py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#EFF6FF] dark:bg-[#1E294D] text-[#1D4ED8] dark:text-[#FBBF24]'
+                    : 'text-[#4B5563] dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
-          {routePath === '/app/flashcards' && (
-            <FlashcardsPage
-              gradeBand={gradeBand}
-              masteredIds={progress.masteredFlashcards}
-              onMaster={handleMasterFlashcard}
+      {/* Grade Band Quick Switcher + Sync Footnote */}
+      <div className="p-3 border-t border-slate-200 dark:border-white/10 space-y-2.5 shrink-0">
+        {!sidebarCollapsed && (
+          <div>
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#9CA3AF] mb-1.5">
+              Class Band
+            </div>
+            <div className="grid grid-cols-4 gap-1">
+              {(['1-5', '6-8', '9-10', '11-12'] as GradeBand[]).map((b) => (
+                <button
+                  key={b}
+                  type="button"
+                  onClick={() => setGradeBand(b)}
+                  className={`py-1.5 rounded-md text-[10px] font-mono font-semibold cursor-pointer ${
+                    gradeBand === b
+                      ? 'bg-[#2563EB] dark:bg-[#FBBF24] text-white dark:text-[#0B1021]'
+                      : 'bg-slate-100 dark:bg-white/5 text-[#4B5563] dark:text-slate-300'
+                  }`}
+                >
+                  {b}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <button
+          type="button"
+          title="Back to Home Page"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            navigatePath('/');
+          }}
+          className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 text-[11px] font-semibold text-[#374151] dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer"
+        >
+          <Home className="w-3.5 h-3.5" />
+          {!sidebarCollapsed && 'Back to Home Page'}
+        </button>
+
+        {!sidebarCollapsed && (
+          <div className="text-[11px] text-[#6B7280] dark:text-slate-400 truncate">
+            {cloudUser
+              ? cloudStatus === 'syncing'
+                ? 'Syncing to cloud…'
+                : lastSyncedLabel || (cloudUser.emailVerified ? 'Cloud ready' : 'Verify email to sync')
+              : 'Local browser mode'}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen bg-[#F8F9FA] dark:bg-[#0B1021] text-[#111827] dark:text-[#F8FAFC] flex transition-colors duration-200">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-[#2563EB] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+        >
+          Skip to main content
+        </a>
+        {/* Desktop Fixed Sidebar (Collapsible) */}
+        <aside className={`hidden lg:block ${sidebarCollapsed ? 'w-[68px]' : 'w-[236px]'} transition-[width] duration-200 shrink-0 bg-white dark:bg-[#0F162C] border-r border-slate-200 dark:border-white/10 sticky top-0 h-screen`}>
+          {SidebarContent}
+        </aside>
+
+        {/* Mobile Slide-Over Sidebar */}
+        {mobileMenuOpen && (
+          <div className="lg:hidden fixed inset-0 z-50 flex">
+            <div
+              className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+              onClick={() => setMobileMenuOpen(false)}
             />
-          )}
+            <aside className="relative z-10 w-[260px] max-w-[85vw] bg-white dark:bg-[#0F162C] border-r border-slate-200 dark:border-white/10 h-full shadow-2xl">
+              {SidebarContent}
+            </aside>
+          </div>
+        )}
 
-          {routePath === '/app/mistake-vault' && (
-            <MistakeVaultPage
-              items={progress.mistakeVault}
-              onAdd={handleAddMistake}
-              onToggleMastered={handleMasterMistake}
-              onRemove={handleRemoveMistake}
-            />
-          )}
+        {/* Main Column */}
+        <div className="flex-1 min-w-0 flex flex-col">
+          {/* Minimal Top Bar */}
+          <header className="h-16 sticky top-0 z-30 bg-white/90 dark:bg-[#0F162C]/90 backdrop-blur border-b border-slate-200 dark:border-white/10 px-4 sm:px-6 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Open navigation menu"
+                aria-expanded={mobileMenuOpen}
+                className="lg:hidden p-2 rounded-lg border border-slate-200 dark:border-white/15 text-[#374151] dark:text-slate-200 cursor-pointer"
+              >
+                <Menu className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed((c) => !c)}
+                aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                className="hidden lg:inline-flex p-2 rounded-lg border border-slate-200 dark:border-white/15 text-[#374151] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer"
+              >
+                <PanelLeft className="w-4 h-4" />
+              </button>
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="hidden sm:inline text-xs text-[#9CA3AF]">Workspace /</span>
+                <span className="font-display text-sm sm:text-base font-bold truncate">
+                  {TAB_TITLES[activeTab]}
+                </span>
+              </div>
+            </div>
 
-          {routePath === '/app/exams' && (
-            <GradeMockStudio
-              gradeBand={gradeBand}
-              onEarnXp={handleEarnXp}
-              onQuizComplete={handleQuizComplete}
-              onMistakeCapture={handleAddMistake}
-            />
-          )}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                aria-label="Search workspace"
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#131A33] text-xs text-[#6B7280] dark:text-slate-300 hover:border-[#2563EB] dark:hover:border-[#FBBF24] cursor-pointer"
+              >
+                <Search className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Search</span>
+                <kbd className="hidden md:inline font-mono text-[10px] px-1 py-0.5 rounded bg-slate-100 dark:bg-white/10">⌘K</kbd>
+              </button>
+              {/* Real Notifications Dropdown */}
+              <div className="relative" ref={notifRef}>
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen((o) => !o)}
+                  aria-label="Notifications"
+                  aria-expanded={notifOpen}
+                  className="relative p-2 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#131A33] text-[#374151] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer"
+                >
+                  <Bell className="w-4 h-4" />
+                  {((cloudUser && !cloudUser.emailVerified) || proStatus.pendingCount > 0) && (
+                    <span className="w-2 h-2 rounded-full bg-[#DC2626] absolute top-1.5 right-1.5" />
+                  )}
+                </button>
 
-          {routePath === '/app/question-bank' && (
-            <SureShotVault
-              gradeBand={gradeBand}
-              practicedIds={practicedSureShotIds}
-              onTogglePracticed={handleToggleSureShot}
-              onAskWithHints={(question) => {
-                setTutorTab('tutor');
-                setQueuedPrompt({
-                  text: question,
-                  language: 'both',
-                  nonce: Date.now(),
-                });
-                navigate('/app/ai-tutor');
-              }}
-            />
-          )}
+                {notifOpen && (
+                  <div className="absolute right-0 mt-2 w-80 max-w-[90vw] rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 shadow-xl p-3 space-y-2 z-40">
+                    <div className="px-1.5 text-xs font-bold text-[#111827] dark:text-white">
+                      Notifications
+                    </div>
+                    {notifications.length === 0 ? (
+                      <div className="px-1.5 py-6 text-center text-xs text-[#6B7280] dark:text-slate-400">
+                        No new notifications.
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-slate-100 dark:divide-white/5">
+                        {notifications.map((n) => (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => {
+                              setNotifOpen(false);
+                              selectTab(n.actionTab);
+                            }}
+                            className="w-full text-left px-1.5 py-2.5 hover:bg-slate-50 dark:hover:bg-white/5 rounded-lg cursor-pointer"
+                          >
+                            <div className="text-xs font-semibold text-[#111827] dark:text-white truncate">
+                              {n.title}
+                            </div>
+                            <div className="text-[11px] text-[#6B7280] dark:text-slate-400 truncate mt-0.5">
+                              {n.detail}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
 
-          {routePath === '/app/labs' && <InteractiveExplorers embedded onEarnXp={handleEarnXp} />}
+              <button
+                type="button"
+                onClick={() => setTheme((prev) => (prev === 'day' ? 'night' : 'day'))}
+                aria-label="Toggle color theme"
+                className="p-2 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#131A33] text-[#374151] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer"
+              >
+                {theme === 'night' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              </button>
 
-          {routePath === '/app/focus' && (
-            <FocusTimerPage
-              sessions={sessions}
-              onCompleteSession={handleCompleteFocusSession}
-            />
-          )}
+              <button
+                type="button"
+                onClick={() => selectTab('settings')}
+                aria-label="Open account settings"
+                className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#131A33] hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer"
+              >
+                <span className="w-6 h-6 rounded-md bg-[#2563EB] dark:bg-[#FBBF24] text-white dark:text-[#0B1021] text-[10px] font-bold flex items-center justify-center">
+                  {initials || 'S'}
+                </span>
+                <span className="hidden sm:inline text-xs font-semibold truncate max-w-[110px]">
+                  {displayName}
+                </span>
+              </button>
+            </div>
+          </header>
 
-          {routePath === '/app/progress' && (
-            <ProgressPage
-              xp={progress.xp}
-              doubtsSolved={progress.doubtsSolved}
-              completedQuizzes={progress.completedQuizzes}
-              masteredFlashcardsCount={progress.masteredFlashcards.length}
-              mistakeVault={progress.mistakeVault}
-              sessions={sessions}
-              quizHistory={quizHistory}
-            />
-          )}
+          {/* Active Workspace Content */}
+          <main id="main-content" className="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-[1280px] w-full mx-auto">
+            {activeTab === 'overview' && (
+              <OverviewPanel
+                userName={displayName}
+                isSignedIn={Boolean(cloudUser)}
+                emailVerified={Boolean(cloudUser?.emailVerified)}
+                gradeBand={gradeBand}
+                xp={progress.xp}
+                doubtsSolved={progress.doubtsSolved}
+                completedQuizzes={progress.completedQuizzes}
+                streakDays={progress.streakDays}
+                mistakeVault={progress.mistakeVault}
+                masteredFlashcardsCount={progress.masteredFlashcards.length}
+                practicedSureShotCount={practicedSureShotIds.length}
+                quizHistory={quizHistory}
+                activityLog={activityLog}
+                pendingPaymentsCount={proStatus.pendingCount}
+                onResendVerification={handleResendVerification}
+                onNavigateTab={handleNavigateOverviewTab}
+                onOpenFocusTimer={() => setFocusTimerOpen(true)}
+                onOpenAuth={() => {
+                  setAuthModalMode('signin');
+                  setAuthModalOpen(true);
+                }}
+              />
+            )}
 
-          {routePath === '/app/calendar' && (
-            <CalendarTasksPage
-              tasks={tasks}
-              onAdd={handleAddTask}
-              onToggle={handleToggleTask}
-              onDelete={handleDeleteTask}
-            />
-          )}
+            {activeTab === 'tutor' && (
+              <Suspense fallback={<PanelLoadingFallback />}>
+                <ChatTutorWorkspace
+                  userKey={userScopeKey}
+                  userEmail={cloudUser?.email}
+                  defaultGradeBand={gradeBand}
+                  initialPrompt={queuedPrompt}
+                  onEarnXp={handleEarnXp}
+                  onOpenPlans={() => setTrialModalState({ open: true, planId: 'plus', sibling: false })}
+                  onSwitchToChecker={() => {
+                    setWorkbenchTab('checker');
+                    setActiveTab('checker');
+                  }}
+                  onConversationsChange={setIndexedChats}
+                />
+              </Suspense>
+            )}
 
-          {routePath === '/app/settings' && (
-            <div className="space-y-6">
-              <StudentParentLinkCard user={cloudUser} gradeBand={gradeBand} />
+            {activeTab === 'checker' && (
+              <Suspense fallback={<PanelLoadingFallback />}>
+                <AiHomeworkWorkspace
+                  gradeBand={gradeBand}
+                  activeTab={workbenchTab}
+                  onChangeTab={setWorkbenchTab}
+                  queuedPrompt={queuedPrompt}
+                  onEarnXp={handleEarnXp}
+                />
+              </Suspense>
+            )}
+
+            {activeTab === 'notes' && (
+              <Suspense fallback={<PanelLoadingFallback />}>
+                <NotesAndTasksPanel
+                  userKey={userScopeKey}
+                  onNotesChange={setIndexedNotes}
+                  onTasksChange={setIndexedTasks}
+                />
+              </Suspense>
+            )}
+
+            {activeTab === 'packs' && (
+              <Suspense fallback={<PanelLoadingFallback />}>
+                <StudyPackHub
+                  gradeBand={gradeBand}
+                  masteredFlashcards={progress.masteredFlashcards}
+                  mistakeVault={progress.mistakeVault}
+                  offlineEnabled={progress.offlineEnabled}
+                  onMasterFlashcard={handleMasterFlashcard}
+                  onAddMistake={handleAddMistake}
+                  onMasterMistake={handleMasterMistake}
+                  onRemoveMistake={handleRemoveMistake}
+                  onEarnXp={handleEarnXp}
+                  onToggleOffline={() =>
+                    setProgress((prev) => ({ ...prev, offlineEnabled: !prev.offlineEnabled }))
+                  }
+                />
+              </Suspense>
+            )}
+
+            {activeTab === 'mocks' && (
+              <Suspense fallback={<PanelLoadingFallback />}>
+                <GradeMockStudio
+                  gradeBand={gradeBand}
+                  onEarnXp={handleEarnXp}
+                  onQuizComplete={handleQuizComplete}
+                  onMistakeCapture={handleAddMistake}
+                />
+              </Suspense>
+            )}
+
+            {activeTab === 'vault' && (
+              <SureShotVault
+                gradeBand={gradeBand}
+                practicedIds={practicedSureShotIds}
+                onTogglePracticed={handleToggleSureShot}
+                onAskWithHints={(question) => handleAskWithHints(question)}
+              />
+            )}
+
+            {activeTab === 'labs' && (
+              <Suspense fallback={<PanelLoadingFallback />}>
+                <InteractiveExplorers onEarnXp={handleEarnXp} />
+              </Suspense>
+            )}
+
+            {activeTab === 'league' && (
+              <Suspense fallback={<PanelLoadingFallback />}>
+                <EcosystemHub
+                  gradeBand={gradeBand}
+                  xp={progress.xp}
+                  bestQuizScore={bestQuizScore}
+                  cloudUser={cloudUser}
+                  leagueRegistered={progress.leagueRegistered}
+                  onToggleLeagueRegister={() =>
+                    setProgress((prev) => ({ ...prev, leagueRegistered: !prev.leagueRegistered }))
+                  }
+                  onEarnXp={handleEarnXp}
+                  onOpenTeacherPortal={() => setTeacherPortalOpen(true)}
+                  onOpenAuth={() => {
+                    setAuthModalMode('signin');
+                    setAuthModalOpen(true);
+                  }}
+                />
+              </Suspense>
+            )}
+
+            {activeTab === 'reels' && (
+              <Suspense fallback={<PanelLoadingFallback />}>
+                <AdVideoStudio />
+              </Suspense>
+            )}
+
+            {activeTab === 'settings' && (
               <SettingsPanel
                 user={
                   cloudUser
@@ -1342,8 +1910,8 @@ export default function App() {
                       }
                     : null
                 }
-                role={role}
-                onChangeRole={setRole}
+                role={accountRole}
+                onChangeRole={handleChangeAccountRole}
                 gradeBand={gradeBand}
                 onChangeGradeBand={setGradeBand}
                 progress={progress}
@@ -1351,7 +1919,10 @@ export default function App() {
                 cloudStatus={cloudStatus}
                 lastSyncedLabel={lastSyncedLabel}
                 onManualSync={() => {
-                  if (cloudUser) void syncNowToCloud(cloudUser, gradeBand, progress, role);
+                  if (cloudUser) {
+                    void syncNowToCloud(cloudUser, gradeBand, progress);
+                    recordActivity('sync', 'Manual cloud sync triggered', cloudUser.email || '');
+                  }
                 }}
                 onUpdateDisplayName={handleUpdateDisplayName}
                 onResendVerification={handleResendVerification}
@@ -1364,55 +1935,112 @@ export default function App() {
                 onToggleOffline={() =>
                   setProgress((prev) => ({ ...prev, offlineEnabled: !prev.offlineEnabled }))
                 }
-                onOpenPlans={() => setTrialModalState({ open: true, planId: 'free', sibling: false })}
-                onOpenAdmin={() => navigate('/admin/dashboard')}
-                onOpenAuth={(mode) => navigate(mode === 'signup' ? '/signup' : '/login')}
+                onOpenPlans={() =>
+                  setTrialModalState({ open: true, planId: 'plus', sibling: false })
+                }
+                onOpenAdmin={() => setAdminPanelOpen(true)}
+                onOpenAuth={(mode) => {
+                  setAuthModalMode(mode);
+                  setAuthModalOpen(true);
+                }}
                 onSignOut={() => void handleCloudSignOut()}
                 onExportData={handleExportData}
-                onResetLocalData={handleClearLocalData}
+                onResetLocalData={handleResetLocalData}
               />
-            </div>
-          )}
-        </StudentAppShell>
-        {sharedModals}
-      </MotionConfig>
-    );
-  }
+            )}
+          </main>
+        </div>
 
-  // 6. Public Website Pages (/, /features, /study-packs, /ai-tutor, /mock-exams, /labs, /for-parents, /for-schools, /pricing, /about, /contact, /faq, /privacy, /terms) + 404
-  return (
-    <MotionConfig reducedMotion="user">
-      <PublicPages
-        path={isPublicPath(routePath) ? routePath : 'not-found'}
-        theme={theme}
-        onToggleTheme={() => setTheme((prev) => (prev === 'day' ? 'night' : 'day'))}
-        onNavigate={navigate}
-        isSignedIn={Boolean(cloudUser)}
-        userRole={role}
-        onOpenEsewa={handleOpenEsewa}
-        gradeBand={gradeBand}
-        onChangeGrade={setGradeBand}
-        streakDays={progress.streakDays}
-        xp={progress.xp}
-        coins={progress.coins}
-        accountLabel={accountName}
-        onLaunchPrompt={(prompt, language = 'both', imageDataUrl) => {
-          setTutorTab('tutor');
-          setQueuedPrompt({
-            text: prompt,
-            language,
-            imageDataUrl,
-            nonce: Date.now(),
-          });
-          navigate('/app/ai-tutor');
-        }}
-        onOpenTutorTab={(tab) => {
-          setTutorTab(tab);
-          navigate('/app/ai-tutor');
-        }}
-        onOpenFocusTimer={() => setFocusTimerModalOpen(true)}
-      />
-      {sharedModals}
+        {/* Functional Modals */}
+        <TrialModal
+          open={trialModalState.open}
+          initialPlanId={trialModalState.planId}
+          initialSibling={trialModalState.sibling}
+          onClose={() => setTrialModalState((prev) => ({ ...prev, open: false }))}
+          onSelectPlan={(planId) => setProgress((prev) => ({ ...prev, selectedPlanId: planId }))}
+          onPayWithEsewa={(planName, amountNpr) => {
+            setTrialModalState((prev) => ({ ...prev, open: false }));
+            setEsewaState({ open: true, planName, amountNpr });
+          }}
+        />
+
+        <EsewaPaymentModal
+          open={esewaState.open}
+          planName={esewaState.planName}
+          amountNpr={esewaState.amountNpr}
+          userEmail={cloudUser?.email || lastPaymentEmail}
+          onBack={() => {
+            setEsewaState((prev) => ({ ...prev, open: false }));
+            setTrialModalState((prev) => ({ ...prev, open: true }));
+          }}
+          onClose={() => setEsewaState((prev) => ({ ...prev, open: false }))}
+          onSubmitted={(submittedEmail) => {
+            setLastPaymentEmail(submittedEmail);
+            try {
+              localStorage.setItem(LAST_EMAIL_KEY, submittedEmail);
+            } catch {
+              // Ignore storage error
+            }
+            recordActivity('payment', 'eSewa payment proof submitted', esewaState.planName);
+            void refreshProStatus(submittedEmail);
+          }}
+        />
+
+        {adminPanelOpen && (
+          <Suspense fallback={null}>
+            <AdminPanelModal
+              open={adminPanelOpen}
+              onClose={() => setAdminPanelOpen(false)}
+              onPaymentsChanged={() => void refreshProStatus()}
+            />
+          </Suspense>
+        )}
+
+        <FocusSessionModal
+          open={focusTimerOpen}
+          onClose={() => setFocusTimerOpen(false)}
+          onPulseUpdate={() => {}}
+          onCompleteSprint={(subject) => {
+            handleEarnXp(50, `Focus Sprint: ${subject}`);
+            recordActivity('timer', 'Focus sprint completed', `${subject} · +50 XP`);
+          }}
+        />
+
+        <TeacherPortalModal
+          open={teacherPortalOpen}
+          onClose={() => setTeacherPortalOpen(false)}
+        />
+
+        <AuthModal
+          open={authModalOpen}
+          initialMode={authModalMode}
+          onClose={() => setAuthModalOpen(false)}
+          onSuccess={(selectedRole) => {
+            if (selectedRole) handleChangeAccountRole(selectedRole);
+            setAuthModalOpen(false);
+            setLocalGuestMode(false);
+            setActiveTab('overview');
+          }}
+        />
+
+        <GlobalSearchModal
+          open={searchOpen}
+          onClose={() => setSearchOpen(false)}
+          conversations={indexedChats}
+          notes={indexedNotes}
+          tasks={indexedTasks}
+          mistakes={progress.mistakeVault}
+          onSelectTarget={(target) => {
+            if (target === 'tasks' || target === 'notes') {
+              setActiveTab('notes');
+            } else {
+              setActiveTab(target);
+            }
+          }}
+        />
+
+        <OfflineIndicator />
+      </div>
     </MotionConfig>
   );
 }

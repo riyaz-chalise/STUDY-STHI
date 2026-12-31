@@ -8,6 +8,7 @@ import {
   signUpWithEmail,
 } from '../lib/firebase';
 import { ThemeMode } from '../types/study';
+import { BrandMark } from './BrandMark';
 
 interface AuthGateProps {
   theme: ThemeMode;
@@ -104,16 +105,9 @@ export function AuthGate({
           <button
             type="button"
             onClick={onBackToHome}
-            className={`inline-flex items-center gap-2.5 ${onBackToHome ? 'cursor-pointer' : ''}`}
+            className={`inline-flex items-center ${onBackToHome ? 'cursor-pointer' : ''}`}
           >
-            <span className="w-8 h-8 rounded-lg bg-white ring-1 ring-black/10 overflow-hidden inline-flex items-center justify-center shrink-0">
-              <img
-                src="/assets/aistudio/image_5b3e3bce_9112a767.jpg"
-                alt="Study Sathi logo"
-                className="w-full h-full object-contain scale-110"
-              />
-            </span>
-            <span className="font-display font-bold text-lg tracking-tight">Study Sathi</span>
+            <BrandMark variant="horizontal" size="md" />
           </button>
         </div>
 
@@ -140,10 +134,10 @@ export function AuthGate({
             </h1>
             <p className="text-sm text-[#6B7280] dark:text-slate-400">
               {mode === 'signup'
-                ? 'Go straight to your clean study dashboard.'
+                ? 'Start Free Forever — open to students worldwide with no card required.'
                 : mode === 'reset'
                   ? 'We will email you a password reset link.'
-                  : 'Access your AI tutor, quizzes, mistake vault, and progress.'}
+                  : 'Access your AI tutor, quizzes, Mistake Vault, and saved progress.'}
             </p>
           </div>
 

@@ -40,6 +40,34 @@ interface ProUserRow {
   updated_at: string;
 }
 
+interface AdminPlanRow {
+  id: 'free' | 'plus' | 'premium' | 'school';
+  name: string;
+  tagline: string;
+  priceMonthlyNpr: number;
+  priceYearlyNpr: number;
+  enabled: boolean;
+  availableNow: boolean;
+  recommended?: boolean;
+  limits: {
+    aiMessagesPerDay: number;
+    quizGenerationsPerDay: number;
+    answerChecksPerDay: number;
+    podcastsPerDay: number;
+    examPlansPerDay: number;
+    storageMb: number;
+  };
+}
+
+interface AuditRow {
+  id: string;
+  actor: string;
+  action: string;
+  target: string;
+  summary: string;
+  timestamp: string;
+}
+
 interface AdminPanelModalProps {
   open: boolean;
   onClose: () => void;
@@ -69,10 +97,11 @@ export function AdminPanelModal({ open, onClose, onPaymentsChanged }: AdminPanel
   const [actionId, setActionId] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewTitle, setPreviewTitle] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<'payments' | 'pro' | 'audit'>('payments');
-  const [auditLogs, setAuditLogs] = useState<
-    { id: string; action: string; target: string; note: string; created_at: string }[]
-  >([]);
+  const [activeTab, setActiveTab] = useState<'payments' | 'pro' | 'plans' | 'audit'>('payments');
+  const [adminPlans, setAdminPlans] = useState<AdminPlanRow[]>([]);
+  const [auditRows, setAuditRows] = useState<AuditRow[]>([]);
+  const [savingPlanId, setSavingPlanId] = useState<string | null>(null);
+  const [planMessage, setPlanMessage] = useState<string | null>(null);
   const [panelError, setPanelError] = useState<string | null>(null);
 
   // Cleanup blob URL when preview closes
@@ -119,13 +148,6 @@ export function AdminPanelModal({ open, onClose, onPaymentsChanged }: AdminPanel
       setCounts(data.counts);
       setPayments(data.payments);
       setProUsers(data.proUsers || []);
-      const auditResp = await fetch('/api/admin/audit', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (auditResp.ok) {
-        const auditData = await auditResp.json();
-        setAuditLogs(Array.isArray(auditData.logs) ? auditData.logs : []);
-      }
     } catch {
       setPanelError('Network error loading payment queue.');
     } finally {
@@ -133,9 +155,55 @@ export function AdminPanelModal({ open, onClose, onPaymentsChanged }: AdminPanel
     }
   }, [token, statusFilter, searchQuery]);
 
+  const loadPlansAndAudit = useCallback(async () => {
+    if (!token) return;
+    try {
+      const resp = await fetch('/api/admin/plans', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      setAdminPlans(Array.isArray(data.plans) ? data.plans : []);
+      setAuditRows(Array.isArray(data.audit) ? data.audit : []);
+    } catch {
+      // Keep previous list on transient failure
+    }
+  }, [token]);
+
+  const handleUpdatePlan = async (plan: AdminPlanRow) => {
+    if (!token) return;
+    setSavingPlanId(plan.id);
+    setPanelError(null);
+    setPlanMessage(null);
+    try {
+      const resp = await fetch(`/api/admin/plans/${plan.id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(plan),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        setPanelError(data.error || 'Could not update plan.');
+        return;
+      }
+      setPlanMessage(`Saved ${plan.name} configuration.`);
+      await loadPlansAndAudit();
+    } catch {
+      setPanelError('Network error saving plan.');
+    } finally {
+      setSavingPlanId(null);
+    }
+  };
+
   useEffect(() => {
-    if (open && token) void loadPayments();
-  }, [open, token, loadPayments]);
+    if (open && token) {
+      void loadPayments();
+      void loadPlansAndAudit();
+    }
+  }, [open, token, loadPayments, loadPlansAndAudit]);
 
   if (!open) return null;
 
@@ -382,6 +450,17 @@ export function AdminPanelModal({ open, onClose, onPaymentsChanged }: AdminPanel
                 </button>
                 <button
                   type="button"
+                  onClick={() => setActiveTab('plans')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                    activeTab === 'plans'
+                      ? 'bg-[#111827] dark:bg-[#FBBF24] text-white dark:text-[#0B1021]'
+                      : 'bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/15 text-[#4B5563] dark:text-slate-300'
+                  }`}
+                >
+                  Plans &amp; Limits ({adminPlans.length})
+                </button>
+                <button
+                  type="button"
                   onClick={() => setActiveTab('audit')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
                     activeTab === 'audit'
@@ -389,13 +468,16 @@ export function AdminPanelModal({ open, onClose, onPaymentsChanged }: AdminPanel
                       : 'bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/15 text-[#4B5563] dark:text-slate-300'
                   }`}
                 >
-                  Audit Log ({auditLogs.length})
+                  Audit Log ({auditRows.length})
                 </button>
               </div>
 
               <button
                 type="button"
-                onClick={() => void loadPayments()}
+                onClick={() => {
+                  void loadPayments();
+                  void loadPlansAndAudit();
+                }}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/15 text-xs font-semibold text-[#111827] dark:text-white cursor-pointer self-start"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -523,38 +605,204 @@ export function AdminPanelModal({ open, onClose, onPaymentsChanged }: AdminPanel
                   )}
                 </div>
               </>
+            ) : activeTab === 'plans' ? (
+              <div className="space-y-4">
+                {planMessage && (
+                  <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-500/30 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-200">
+                    {planMessage}
+                  </div>
+                )}
+                {adminPlans.map((plan, idx) => (
+                  <div
+                    key={plan.id}
+                    className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-4 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="font-display text-sm font-bold text-[#111827] dark:text-white">
+                          {plan.name} <span className="font-mono text-[11px] text-[#6B7280]">({plan.id})</span>
+                        </div>
+                        <div className="text-[11px] text-[#6B7280] dark:text-slate-400">{plan.tagline}</div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={savingPlanId === plan.id}
+                        onClick={() => void handleUpdatePlan(plan)}
+                        className="px-3.5 py-1.5 rounded-lg bg-[#2563EB] dark:bg-[#FBBF24] text-white dark:text-[#0B1021] text-xs font-semibold cursor-pointer disabled:opacity-60"
+                      >
+                        {savingPlanId === plan.id ? 'Saving…' : 'Save Changes'}
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                      <label className="space-y-1">
+                        <span className="text-[11px] text-[#6B7280]">Monthly NPR</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={plan.priceMonthlyNpr}
+                          onChange={(e) => {
+                            const next = [...adminPlans];
+                            next[idx] = { ...plan, priceMonthlyNpr: Number(e.target.value) || 0 };
+                            setAdminPlans(next);
+                          }}
+                          className="w-full font-mono rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-2.5 py-1.5"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-[11px] text-[#6B7280]">Yearly NPR</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={plan.priceYearlyNpr}
+                          onChange={(e) => {
+                            const next = [...adminPlans];
+                            next[idx] = { ...plan, priceYearlyNpr: Number(e.target.value) || 0 };
+                            setAdminPlans(next);
+                          }}
+                          className="w-full font-mono rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-2.5 py-1.5"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-[11px] text-[#6B7280]">AI Tutor / day</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={plan.limits.aiMessagesPerDay}
+                          onChange={(e) => {
+                            const next = [...adminPlans];
+                            next[idx] = {
+                              ...plan,
+                              limits: { ...plan.limits, aiMessagesPerDay: Number(e.target.value) || 0 },
+                            };
+                            setAdminPlans(next);
+                          }}
+                          className="w-full font-mono rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-2.5 py-1.5"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-[11px] text-[#6B7280]">Quizzes / day</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={plan.limits.quizGenerationsPerDay}
+                          onChange={(e) => {
+                            const next = [...adminPlans];
+                            next[idx] = {
+                              ...plan,
+                              limits: { ...plan.limits, quizGenerationsPerDay: Number(e.target.value) || 0 },
+                            };
+                            setAdminPlans(next);
+                          }}
+                          className="w-full font-mono rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-2.5 py-1.5"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-[11px] text-[#6B7280]">Checks / day</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={plan.limits.answerChecksPerDay}
+                          onChange={(e) => {
+                            const next = [...adminPlans];
+                            next[idx] = {
+                              ...plan,
+                              limits: { ...plan.limits, answerChecksPerDay: Number(e.target.value) || 0 },
+                            };
+                            setAdminPlans(next);
+                          }}
+                          className="w-full font-mono rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-2.5 py-1.5"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-[11px] text-[#6B7280]">Podcasts / day</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={plan.limits.podcastsPerDay}
+                          onChange={(e) => {
+                            const next = [...adminPlans];
+                            next[idx] = {
+                              ...plan,
+                              limits: { ...plan.limits, podcastsPerDay: Number(e.target.value) || 0 },
+                            };
+                            setAdminPlans(next);
+                          }}
+                          className="w-full font-mono rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-2.5 py-1.5"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-[11px] text-[#6B7280]">Storage (MB)</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={plan.limits.storageMb}
+                          onChange={(e) => {
+                            const next = [...adminPlans];
+                            next[idx] = {
+                              ...plan,
+                              limits: { ...plan.limits, storageMb: Number(e.target.value) || 0 },
+                            };
+                            setAdminPlans(next);
+                          }}
+                          className="w-full font-mono rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-2.5 py-1.5"
+                        />
+                      </label>
+                      <div className="flex flex-col justify-end gap-1.5">
+                        <label className="inline-flex items-center gap-1.5 text-[11px] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={plan.enabled}
+                            onChange={(e) => {
+                              const next = [...adminPlans];
+                              next[idx] = { ...plan, enabled: e.target.checked };
+                              setAdminPlans(next);
+                            }}
+                          />
+                          Enabled
+                        </label>
+                        <label className="inline-flex items-center gap-1.5 text-[11px] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={plan.availableNow}
+                            onChange={(e) => {
+                              const next = [...adminPlans];
+                              next[idx] = { ...plan, availableNow: e.target.checked };
+                              setAdminPlans(next);
+                            }}
+                          />
+                          Available now
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
             ) : activeTab === 'audit' ? (
               <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 overflow-hidden">
-                {auditLogs.length === 0 ? (
+                {auditRows.length === 0 ? (
                   <div className="p-10 text-center text-xs text-[#6B7280] dark:text-slate-400">
-                    No admin audit events recorded yet.
+                    No subscription or plan audit events recorded yet.
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
                       <thead>
                         <tr className="border-b border-slate-100 dark:border-white/10 text-[#6B7280] dark:text-slate-400">
+                          <th className="py-3 px-4 font-medium">Time</th>
                           <th className="py-3 px-4 font-medium">Action</th>
                           <th className="py-3 px-4 font-medium">Target</th>
-                          <th className="py-3 px-4 font-medium">Note</th>
-                          <th className="py-3 px-4 font-medium">Time</th>
+                          <th className="py-3 px-4 font-medium">Summary</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                        {auditLogs.map((entry) => (
-                          <tr key={entry.id}>
-                            <td className="py-2.5 px-4 font-mono font-semibold text-[#2563EB] dark:text-[#FBBF24] whitespace-nowrap">
-                              {entry.action}
+                        {auditRows.map((row) => (
+                          <tr key={row.id}>
+                            <td className="py-2.5 px-4 font-mono text-[11px] text-[#6B7280] whitespace-nowrap">
+                              {new Date(row.timestamp).toLocaleString()}
                             </td>
-                            <td className="py-2.5 px-4 font-mono text-[#111827] dark:text-white whitespace-nowrap">
-                              {entry.target}
-                            </td>
-                            <td className="py-2.5 px-4 text-[#374151] dark:text-slate-300">
-                              {entry.note}
-                            </td>
-                            <td className="py-2.5 px-4 text-[#6B7280] dark:text-slate-400 font-mono whitespace-nowrap">
-                              {new Date(entry.created_at).toLocaleString()}
-                            </td>
+                            <td className="py-2.5 px-4 font-mono font-semibold">{row.action}</td>
+                            <td className="py-2.5 px-4">{row.target}</td>
+                            <td className="py-2.5 px-4 text-[#4B5563] dark:text-slate-300">{row.summary}</td>
                           </tr>
                         ))}
                       </tbody>

@@ -1,29 +1,35 @@
 # Study Sathi
 
-> Parent-approved, hint-first AI study studio for Nepali students in Classes 1–12 aligned with Nepal CDC, BLE (Class 8), SEE (Class 10), and NEB (Classes 11–12) curricula.
+> Global hint-first AI study studio welcoming students worldwide, with a permanent Free Forever plan and optional regional tracks for Nepal CDC, BLE (Class 8), SEE (Class 10), and NEB (Classes 11–12) curricula.
 
-## Core Value Proposition
-- **Hint-First AI Homework Helper**: Step-by-step guidance in English and Nepali (Devanagari) without handing over raw answers to copy.
-- **Handwritten Answer Sheet Checker**: Official BLE/SEE/NEB rubric marking breakdown showing exactly where half-marks are gained or lost.
-- **Parent Command Center**: PIN-protected dashboard with Evening Focus Lock (7:00 PM – 9:00 PM), CDC Chapter Mastery Heatmap, Tuition ROI tracker, and printable Friday WhatsApp/Viber report cards.
-- **High-Retention Study Studio**: 3D flip flashcards, Mistake Vault spaced review, Nepanglish 2-host audio podcasts, interactive 3D/Physics/Chemistry labs, Sure-Shot Exam Bank, and Sunday Live Mock League.
-- **Teacher & School Portal**: Free 10-minute homework links and class-wide weak-spot radar for private schools and tuition centers.
+## Public Pages
+- `/` — Landing page and quick studio entry
+- `/pricing` — Live server-configured plans (Free Forever, Plus, Premium, School future plan) and daily usage comparison
+- `/brand` — Brand guidelines, logo lockups, HEX/RGB design tokens, typography, voice rules, and social media templates
+- `/about` — Mission, curriculum structure, and independence disclosure
+- `/faq` — Direct answers about tutoring, pricing, privacy, and usage
+- `/contact` — Support, bug report, school inquiry, and data deletion form
+- `/privacy` — Privacy policy, AI processing disclosure, and student safeguards
+- `/terms` — Terms of service, cancellation/refund policy, and academic integrity guidelines
 
-## Pricing (Nepal)
-- 30-Day Free Starter: NPR 0/month
-- Sathi Pass (Classes 1–8): NPR 299/month
-- Board Pro (Classes 9–10 SEE): NPR 399/month
-- Topper Plus (Classes 11–12 NEB): NPR 499/month
-- Sibling Discount: 50% off additional children in a family
+## Core Features
+- **Streaming AI Tutor Chat**: Multi-turn SSE chat with Markdown, GFM tables, fenced code blocks, LaTeX math (KaTeX), Stop/Regenerate/Copy/Feedback, image upload, and real subject/grade/language/style controls.
+- **Handwritten Answer Sheet Checker**: Rubric marking breakdown showing where step marks are earned or lost.
+- **Notes & Homework Tracker**: User-scoped notes editor and task list with due dates and global `Cmd/Ctrl+K` search.
+- **Study Packs & Mistake Vault**: Flashcards, spaced-review Mistake Vault (synced privately to Firestore for verified accounts), and audio revision podcasts.
+- **Mock Quizzes & Exam Vault**: Timed chapter quizzes that populate real score history charts and a searchable practice bank.
+- **Interactive Labs & Exam Planner**: Ohm's Law, geometry, and equation balancer labs, plus exam countdowns and AI revision roadmaps.
+- **Real Leaderboard**: Sunday Mock League backed strictly by live Firestore submissions (zero fake or placeholder rankings).
 
-## Supported Languages & Calendar
-- Languages: English (`en`), Nepali (`ne` / Devanagari), conversational Nepanglish audio
-- Exam Calendar: Bikram Sambat (BS) exam countdown synced for terminal, BLE, SEE, and NEB exams
+## Pricing (Server-Configured, NPR Live Today)
+- **Free Forever**: NPR 0/month (no credit card, no expiry; configurable daily AI allowances resetting 00:00 UTC)
+- **Plus**: NPR 299/month or NPR 2,990/year (higher daily AI & quiz allowances)
+- **Premium**: NPR 499/month or NPR 4,990/year (highest daily AI & revision allowances)
+- **School**: Future release (not yet launched)
 
-## Brand Entity Summary
+## Brand & Disclosures
 - Brand Name: Study Sathi
-- Website: https://studysathi.pages.dev
-- Category: Educational Software / AI Tutoring Platform
-- Primary Region: Nepal (serving Nepali diaspora families worldwide)
-- Trust Signal: Automated Friday parent proof reports and anti-cheating hint-first pedagogy
-- Support WhatsApp: +977-9803800080 (https://wa.me/9779803800080)
+- Languages: English (`en`), Nepali (`ne` / Devanagari)
+- Audience: Global students (optional Nepal regional curriculum tracks)
+- Independence Notice: Study Sathi is an independent study tool and is not officially affiliated with CDC, NEB, or the Government of Nepal.
+- AI Notice: AI-powered endpoints require a server-side `GEMINI_API_KEY` and may occasionally produce errors; students should verify key facts against official textbooks.

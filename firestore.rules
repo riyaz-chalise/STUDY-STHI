@@ -36,7 +36,7 @@ service cloud.firestore {
       return g in ['1-5', '6-8', '9-10', '11-12'];
     }
     function isValidPlanId(p) {
-      return p in ['free', 'sathi', 'board-pro', 'topper-plus'];
+      return p in ['free', 'plus', 'premium', 'sathi', 'board-pro', 'topper-plus'];
     }
     // Client-assigned roles strictly exclude 'admin' (admin privileges are server-verified only)
     function isValidUserRole(r) {

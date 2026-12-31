@@ -564,15 +564,15 @@ Renew with eSewa / Khalti inside Study Sathi.`;
           </>
         )}
 
-        {/* 4-Tier Pricing Matrix: 30-Day Free + Sathi 299 + Board Pro 399 + Topper Plus 499 */}
+        {/* Free Forever + Paid Plans Matrix */}
         <div className="pt-4">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
             <div>
               <h3 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.03em] text-[#111827] dark:text-white">
-                30-Day Free Plan + Simple Tuition-Replacement Tiers
+                Free Forever Plan + Simple Tuition-Replacement Tiers
               </h3>
               <p className="text-sm text-[#4B5563] dark:text-slate-300 mt-1">
-                Start completely free for 30 days. Upgrade anytime with eSewa, Khalti, or ConnectIPS.
+                Start completely free forever. Upgrade anytime via manual eSewa QR verification (automated gateways coming soon).
               </p>
             </div>
 
@@ -673,7 +673,7 @@ Renew with eSewa / Khalti inside Study Sathi.`;
                           : 'bg-[#111827] hover:bg-black dark:bg-white dark:text-[#0B1021] text-white'
                     }`}
                   >
-                    {plan.isFree ? 'Start 30-Day Free' : `Choose ${plan.name}`}
+                    {plan.isFree ? 'Start Free Forever' : `Choose ${plan.name}`}
                   </button>
                 </div>
               );

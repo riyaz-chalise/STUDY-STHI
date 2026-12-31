@@ -107,7 +107,7 @@ Unlock the rest of the term with eSewa, Khalti, or ConnectIPS.`;
             }}
             className="px-4 py-2 rounded-xl bg-[#2563EB] dark:bg-[#FBBF24] text-white dark:text-[#0B1021] text-xs font-semibold cursor-pointer"
           >
-            Start 30-Day Free
+            Start Free Forever
           </button>
         </div>
       </div>

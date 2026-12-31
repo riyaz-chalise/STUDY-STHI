@@ -11,6 +11,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { ThemeMode } from '../types/study';
+import { BrandMark } from './BrandMark';
 
 export type InfoPageKind = 'about' | 'faq' | 'contact' | 'privacy' | 'terms' | 'not-found';
 
@@ -27,12 +28,12 @@ const FAQ_ITEMS = [
     a: 'Study Sathi follows a hint-first teaching method. Instead of handing out a raw answer immediately, the AI tutor explains the key formula or rule, provides step-by-step hints in English or Nepali, and asks a reflection question before letting the student reveal the final check answer.',
   },
   {
-    q: 'Which classes and exams in Nepal are covered?',
-    a: 'Study Sathi is structured around four curriculum bands: Classes 1–5 (primary foundations), Classes 6–8 (BLE preparation), Classes 9–10 (SEE preparation), and Classes 11–12 (NEB preparation).',
+    q: 'Which classes and curricula are supported?',
+    a: 'Study Sathi welcomes students worldwide for everyday homework, revision, quizzes, and concept coaching. Optional regional tracks are aligned around Nepal CDC school chapters, Class 8 BLE, Class 10 SEE, and Classes 11–12 NEB exam patterns.',
   },
   {
     q: 'How much does Study Sathi cost?',
-    a: 'Students can start with a 30-day free starter tier (NPR 0). Planned paid tiers are NPR 299/month (Sathi Pass for Classes 1–8), NPR 399/month (Board Pro for SEE), and NPR 499/month (Topper Plus for NEB), with a 50% sibling discount for families.',
+    a: 'Every student can use the Free Forever plan (NPR 0, no credit card, no expiry) with configurable daily AI allowances. Optional paid tiers are Plus (NPR 299/month or NPR 2,990/year) and Premium (NPR 499/month or NPR 4,990/year). A School plan is planned for a future release.',
   },
   {
     q: 'Do I need an account to explore the dashboard?',
@@ -95,21 +96,16 @@ export function InfoPages({ page, theme, onToggleTheme, onNavigate }: InfoPagesP
             <button
               type="button"
               onClick={() => onNavigate('/')}
-              className="inline-flex items-center gap-2 cursor-pointer"
+              className="inline-flex items-center cursor-pointer"
             >
-              <span className="w-8 h-8 rounded-lg bg-white ring-1 ring-black/10 overflow-hidden inline-flex items-center justify-center shrink-0">
-                <img
-                  src="/assets/aistudio/image_5b3e3bce_9112a767.jpg"
-                  alt="Study Sathi logo"
-                  className="w-full h-full object-contain scale-110"
-                />
-              </span>
-              <span className="font-display font-bold text-base tracking-tight">Study Sathi</span>
+              <BrandMark variant="horizontal" size="md" />
             </button>
           </div>
 
           <nav aria-label="Information pages" className="hidden md:flex items-center gap-5 text-xs font-semibold text-[#4B5563] dark:text-slate-300">
             {[
+              { path: '/pricing', label: 'Pricing' },
+              { path: '/brand', label: 'Brand' },
               { path: '/about', label: 'About' },
               { path: '/faq', label: 'FAQ' },
               { path: '/contact', label: 'Contact' },
@@ -168,7 +164,7 @@ export function InfoPages({ page, theme, onToggleTheme, onNavigate }: InfoPagesP
               About Study Sathi
             </h1>
             <p className="text-base leading-relaxed text-[#4B5563] dark:text-slate-300">
-              Study Sathi is an early-stage educational software platform built for Nepali students in Classes 1 to 12 and their families. Our goal is straightforward: make calm, structured, curriculum-aligned revision accessible on everyday phones and laptops without distraction or answer-copying shortcuts.
+              Study Sathi is an independent, global-ready educational platform built for students everywhere—with optional regional tracks structured around Nepal CDC, BLE, SEE, and NEB curricula. Our goal is straightforward: make calm, hint-first revision accessible on everyday phones and laptops with a permanent Free Forever plan and zero ads.
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
               {[
@@ -444,7 +440,13 @@ export function InfoPages({ page, theme, onToggleTheme, onNavigate }: InfoPagesP
               </p>
             </section>
             <section className="space-y-2">
-              <h2 className="font-display text-lg font-bold text-[#111827] dark:text-white">4. Service Availability</h2>
+              <h2 className="font-display text-lg font-bold text-[#111827] dark:text-white">4. Cancellation, Downgrade &amp; Refunds</h2>
+              <p>
+                Paid renewals can be canceled anytime inside <strong>Settings → Plan &amp; Billing</strong>. Canceling stops renewal at the end of your current verified period and smoothly returns your account to Free Forever with all saved notes, flashcards, quiz history, and Mistake Vault data preserved. For duplicate or mistaken verified manual payments, submit a request through the Contact page within 7 days with your transaction code.
+              </p>
+            </section>
+            <section className="space-y-2">
+              <h2 className="font-display text-lg font-bold text-[#111827] dark:text-white">5. Service Availability</h2>
               <p>
                 Features that depend on external services (including AI tutoring and cloud sync) may be temporarily unavailable if API keys, quotas, or network connections are interrupted. The platform is provided “as is” without guarantees of specific grades or uninterrupted uptime.
               </p>
@@ -486,6 +488,8 @@ export function InfoPages({ page, theme, onToggleTheme, onNavigate }: InfoPagesP
             <span>Study Sathi · Honest, hint-first education platform</span>
           </div>
           <div className="flex flex-wrap items-center gap-4">
+            <button type="button" onClick={() => onNavigate('/pricing')} className="hover:underline cursor-pointer">Pricing</button>
+            <button type="button" onClick={() => onNavigate('/brand')} className="hover:underline cursor-pointer">Brand</button>
             <button type="button" onClick={() => onNavigate('/about')} className="hover:underline cursor-pointer">About</button>
             <button type="button" onClick={() => onNavigate('/faq')} className="hover:underline cursor-pointer">FAQ</button>
             <button type="button" onClick={() => onNavigate('/contact')} className="hover:underline cursor-pointer">Contact</button>

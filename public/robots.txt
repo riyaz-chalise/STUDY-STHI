@@ -1,47 +1,27 @@
 User-agent: *
 Allow: /
 Disallow: /api/
-Disallow: /app/
-Disallow: /parent/
-Disallow: /teacher/
-Disallow: /admin/
+Disallow: /dashboard
 Disallow: /login
 Disallow: /signup
-Disallow: /forgot-password
-Disallow: /reset-password
-Disallow: /verify-email
 
-# AI Search & Answer Engine Crawlers (public pages only)
+# AI Search & Answer Engine Crawlers (AEO / GEO / LLMO)
 User-agent: OAI-SearchBot
 Allow: /
-Disallow: /api/
-Disallow: /app/
-Disallow: /parent/
-Disallow: /teacher/
-Disallow: /admin/
 
 User-agent: GPTBot
 Allow: /
-Disallow: /api/
-Disallow: /app/
-Disallow: /parent/
-Disallow: /teacher/
-Disallow: /admin/
+
+User-agent: ClaudeBot
+Allow: /
 
 User-agent: PerplexityBot
 Allow: /
-Disallow: /api/
-Disallow: /app/
-Disallow: /parent/
-Disallow: /teacher/
-Disallow: /admin/
+
+User-agent: Google-Extended
+Allow: /
 
 User-agent: Bingbot
 Allow: /
-Disallow: /api/
-Disallow: /app/
-Disallow: /parent/
-Disallow: /teacher/
-Disallow: /admin/
 
-Sitemap: https://studysathi.pages.dev/sitemap.xml
+Sitemap: /sitemap.xml

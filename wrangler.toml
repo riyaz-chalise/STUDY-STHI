@@ -1,0 +1,12 @@
+name = "study-sathi"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-01"
+
+# Uncomment and fill after creating your free D1 database with:
+#   npx wrangler d1 create study-sathi-db
+#   npx wrangler d1 execute study-sathi-db --file=./cloudflare/schema.sql --remote
+#
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "study-sathi-db"
+# database_id = "<YOUR_D1_DATABASE_ID>"

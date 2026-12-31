@@ -1,4 +1,4 @@
--- Study Sathi — Cloudflare D1 Schema for Manual eSewa QR Verification
+-- Study Sathi — Cloudflare D1 Schema (Free Tier Compatible)
 CREATE TABLE IF NOT EXISTS payment_submissions (
   id TEXT PRIMARY KEY,
   user_email TEXT NOT NULL,
@@ -25,3 +25,16 @@ CREATE TABLE IF NOT EXISTS users (
   pro_plan TEXT,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Contact & support / data deletion requests (used by functions/api/contact.js)
+CREATE TABLE IF NOT EXISTS contact_messages (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  message TEXT NOT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_contact_messages_created
+  ON contact_messages(created_at DESC);

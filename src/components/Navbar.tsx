@@ -1,28 +1,31 @@
 import { useState } from 'react';
 import { LayoutDashboard, LogIn, Menu, X } from 'lucide-react';
 import { VibeMode } from '../types/study';
+import { BrandMark } from './BrandMark';
 
 interface NavbarProps {
   onOpenTrial: () => void;
   onNavigate: (sectionId: string, mode?: VibeMode) => void;
+  onOpenRoute?: (path: string) => void;
   accountName?: string | null;
   isPro?: boolean;
   onOpenAuth?: (mode: 'signin' | 'signup') => void;
   onOpenDashboard?: () => void;
 }
 
-const NAV_LINKS: { label: string; section: string; path: string; mode?: VibeMode }[] = [
-  { label: 'Workspace', section: 'dashboard', path: '/dashboard', mode: 'student' },
-  { label: 'Packs', section: 'packs', path: '/packs', mode: 'student' },
-  { label: 'Labs', section: 'labs', path: '/labs', mode: 'student' },
-  { label: 'Mocks', section: 'mocks', path: '/mocks', mode: 'student' },
-  { label: 'Reels', section: 'reels', path: '/reels', mode: 'student' },
-  { label: 'Parents', section: 'parents', path: '/parents', mode: 'parent' },
+const NAV_LINKS: { label: string; section: string; mode?: VibeMode; route?: string }[] = [
+  { label: 'Studio', section: 'studio', mode: 'student' },
+  { label: 'Labs', section: 'explorers', mode: 'student' },
+  { label: 'Mocks', section: 'mocks', mode: 'student' },
+  { label: 'Pricing', section: 'pricing', route: '/pricing' },
+  { label: 'Brand', section: 'brand', route: '/brand' },
+  { label: 'Parent', section: 'parent', mode: 'parent' },
 ];
 
 export function Navbar({
   onOpenTrial,
   onNavigate,
+  onOpenRoute,
   accountName,
   isPro,
   onOpenAuth,
@@ -30,8 +33,12 @@ export function Navbar({
 }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const handleLink = (section: string, mode?: VibeMode) => {
+  const handleLink = (section: string, mode?: VibeMode, route?: string) => {
     setMobileOpen(false);
+    if (route && onOpenRoute) {
+      onOpenRoute(route);
+      return;
+    }
     onNavigate(section, mode);
   };
 
@@ -48,21 +55,14 @@ export function Navbar({
     <header className="sticky top-0 z-40 w-full px-4 sm:px-6 pt-3 pb-2 pointer-events-none">
       <div className="max-w-[1200px] mx-auto flex items-center justify-between gap-3 sm:gap-6">
         <a
-          href="/"
+          href="#studio"
           onClick={(e) => {
             e.preventDefault();
-            handleLink('home', 'student');
+            handleLink('studio', 'student');
           }}
-          className="pointer-events-auto inline-flex items-center gap-2 font-display text-lg font-extrabold tracking-tight text-[#111827] dark:text-[#F8FAFC] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-lg px-1"
+          className="pointer-events-auto inline-flex items-center whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-lg px-1"
         >
-          <span className="w-8 h-8 rounded-xl bg-white ring-1 ring-black/10 dark:ring-white/20 inline-flex items-center justify-center overflow-hidden shadow-xs shrink-0">
-            <img
-              src="/assets/aistudio/image_5b3e3bce_9112a767.jpg"
-              alt="Study Sathi logo"
-              className="w-full h-full object-contain scale-110"
-            />
-          </span>
-          <span>Study Sathi</span>
+          <BrandMark variant="horizontal" size="md" />
         </a>
 
         <nav
@@ -70,17 +70,14 @@ export function Navbar({
           className="pointer-events-auto hidden md:flex items-center gap-6 px-6 py-2.5 rounded-full bg-[#111111] dark:bg-[#171E36] text-white shadow-[0_10px_28px_rgba(17,17,17,0.16)] border border-white/10"
         >
           {NAV_LINKS.map((item) => (
-            <a
+            <button
               key={item.label}
-              href={item.path}
-              onClick={(e) => {
-                e.preventDefault();
-                handleLink(item.section, item.mode);
-              }}
+              type="button"
+              onClick={() => handleLink(item.section, item.mode, item.route)}
               className="text-sm font-medium text-white/80 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:underline underline-offset-4"
             >
               {item.label}
-            </a>
+            </button>
           ))}
         </nav>
 
@@ -151,7 +148,7 @@ export function Navbar({
               <button
                 key={item.label}
                 type="button"
-                onClick={() => handleLink(item.section, item.mode)}
+                onClick={() => handleLink(item.section, item.mode, item.route)}
                 className="w-full text-left px-3 py-2.5 rounded-xl text-sm font-medium text-white/85 hover:bg-white/10 hover:text-white transition-colors"
               >
                 {item.label}
@@ -201,11 +198,15 @@ export function Navbar({
               type="button"
               onClick={() => {
                 setMobileOpen(false);
-                onOpenTrial();
+                if (onOpenRoute) {
+                  onOpenRoute('/pricing');
+                } else {
+                  onOpenTrial();
+                }
               }}
               className="mt-2 w-full py-2.5 px-4 rounded-xl text-xs font-semibold text-white/80 hover:text-white border border-white/15"
             >
-              View 30-Day Free &amp; Family Plans
+              View Free Forever &amp; Paid Plans
             </button>
           </div>
         </div>

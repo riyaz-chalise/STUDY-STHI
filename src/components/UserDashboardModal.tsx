@@ -717,12 +717,12 @@ export function UserDashboardModal({
                       </h3>
                       <div className="rounded-xl bg-[#F8F9FA] dark:bg-[#0B1021] border border-slate-200 dark:border-white/10 p-4 space-y-1">
                         <div className="text-xs font-bold text-[#111827] dark:text-white">
-                          {isPro ? `${proPlanName || 'Pro'} Plan Active` : '30-Day Free Starter Plan'}
+                          {isPro ? `${proPlanName || 'Pro'} Plan Active` : 'Free Forever Plan'}
                         </div>
                         <p className="text-[11px] text-[#6B7280] dark:text-slate-400">
                           {isPro
-                            ? 'Full access unlocked across CDC, BLE, SEE & NEB studios.'
-                            : 'Upgrade anytime from NPR 299/mo with eSewa, Khalti, or ConnectIPS.'}
+                            ? 'Expanded allowances unlocked across Study Sathi learning tools.'
+                            : 'No credit card required. Upgrade anytime from NPR 299/mo via eSewa QR.'}
                         </p>
                       </div>
                     </div>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   Check,
   Cloud,
   CloudOff,
@@ -13,6 +14,37 @@ import {
 } from 'lucide-react';
 import { AccountRole } from './AuthModal';
 import { GradeBand, ProgressState } from '../types/study';
+import type { ApiPlan } from './PricingPage';
+
+interface SubscriptionSnapshot {
+  plan: ApiPlan;
+  subscription: {
+    planId: string;
+    billingCycle: string;
+    status: string;
+    periodEnd: string | null;
+    cancelAtPeriodEnd: boolean;
+  } | null;
+  usage: Record<string, number>;
+  remaining: Record<string, number>;
+  limits: {
+    aiMessagesPerDay: number;
+    quizGenerationsPerDay: number;
+    answerChecksPerDay: number;
+    podcastsPerDay: number;
+    examPlansPerDay: number;
+    storageMb: number;
+  };
+  resetsAt: string;
+  billingHistory: {
+    id: string;
+    plan_name: string;
+    amount_npr: number;
+    transaction_code: string;
+    status: string;
+    created_at: string;
+  }[];
+}
 
 interface SettingsPanelProps {
   user: {
@@ -75,6 +107,56 @@ export function SettingsPanel({
   const [goalDays, setGoalDays] = useState(progress.rewardGoal.targetStreakDays);
   const [goalSaved, setGoalSaved] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [subSnapshot, setSubSnapshot] = useState<SubscriptionSnapshot | null>(null);
+  const [subLoading, setSubLoading] = useState(false);
+  const [subError, setSubError] = useState<string | null>(null);
+  const [canceling, setCanceling] = useState(false);
+  const [cancelNotice, setCancelNotice] = useState<string | null>(null);
+
+  const loadSubscription = async () => {
+    setSubLoading(true);
+    setSubError(null);
+    try {
+      const qs = user?.email ? `?email=${encodeURIComponent(user.email)}` : '';
+      const resp = await fetch(`/api/subscription/me${qs}`);
+      if (!resp.ok) throw new Error('Failed to load usage');
+      setSubSnapshot((await resp.json()) as SubscriptionSnapshot);
+    } catch {
+      setSubError('Could not load live usage allowances right now.');
+    } finally {
+      setSubLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadSubscription();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.email, proStatus.isPro, proStatus.pendingCount]);
+
+  const handleCancelRenewal = async () => {
+    if (!user?.email) return;
+    setCanceling(true);
+    setSubError(null);
+    setCancelNotice(null);
+    try {
+      const resp = await fetch('/api/subscription/cancel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: user.email }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        setSubError(data.error || 'Could not cancel renewal.');
+        return;
+      }
+      setCancelNotice('Renewal canceled. You keep paid access until the end of your current period, then return to Free Forever.');
+      await loadSubscription();
+    } catch {
+      setSubError('Network error while canceling renewal.');
+    } finally {
+      setCanceling(false);
+    }
+  };
 
   useEffect(() => {
     setNameInput(user?.displayName || '');
@@ -385,36 +467,169 @@ export function SettingsPanel({
         </div>
       </section>
 
-      {/* Billing & Admin */}
-      <section className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-6 flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h2 className="font-display text-base font-bold text-[#111827] dark:text-white">
-            Plan &amp; Billing
-          </h2>
-          <p className="text-xs text-[#6B7280] dark:text-slate-400">
-            Current status:{' '}
-            <strong className="text-[#111827] dark:text-white">
-              {proStatus.isPro ? `${proStatus.proPlan || 'Pro'} (Active)` : 'Starter Free'}
-            </strong>
-            {proStatus.pendingCount > 0 ? ` · ${proStatus.pendingCount} pending review` : ''}
-          </p>
+      {/* Plan, Daily Usage Dashboard & Billing */}
+      <section className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-6 space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="font-display text-base font-bold text-[#111827] dark:text-white">
+              Plan, Daily Usage &amp; Billing
+            </h2>
+            <p className="text-xs text-[#6B7280] dark:text-slate-400">
+              Active plan:{' '}
+              <strong className="text-[#111827] dark:text-white">
+                {subSnapshot?.plan?.name || (proStatus.isPro ? proStatus.proPlan || 'Pro' : 'Free Forever')}
+              </strong>
+              {subSnapshot?.subscription?.status === 'active' && subSnapshot.subscription.periodEnd
+                ? ` · ${subSnapshot.subscription.cancelAtPeriodEnd ? 'Ends' : 'Renews'} ${new Date(subSnapshot.subscription.periodEnd).toLocaleDateString()}`
+                : ' · No expiry'}
+              {proStatus.pendingCount > 0 ? ` · ${proStatus.pendingCount} pending review` : ''}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void loadSubscription()}
+              disabled={subLoading}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-white/15 text-xs font-semibold text-[#111827] dark:text-white cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${subLoading ? 'animate-spin' : ''}`} />
+              Refresh Usage
+            </button>
+            <button
+              type="button"
+              onClick={onOpenPlans}
+              className="px-4 py-2 rounded-lg bg-[#2563EB] dark:bg-[#FBBF24] text-white dark:text-[#0B1021] text-xs font-semibold cursor-pointer"
+            >
+              {proStatus.isPro ? 'Change Plan' : 'Upgrade Plan'}
+            </button>
+            <button
+              type="button"
+              onClick={onOpenAdmin}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-white/15 text-xs font-semibold text-[#111827] dark:text-white cursor-pointer"
+            >
+              <Shield className="w-3.5 h-3.5" />
+              Admin Panel
+            </button>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenPlans}
-            className="px-4 py-2 rounded-lg bg-[#2563EB] dark:bg-[#FBBF24] text-white dark:text-[#0B1021] text-xs font-semibold cursor-pointer"
-          >
-            {proStatus.isPro ? 'Manage Plan' : 'View Plans / eSewa'}
-          </button>
-          <button
-            type="button"
-            onClick={onOpenAdmin}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-white/15 text-xs font-semibold text-[#111827] dark:text-white cursor-pointer"
-          >
-            <Shield className="w-3.5 h-3.5" />
-            Admin Panel
-          </button>
+
+        {subError && (
+          <div className="rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-500/30 p-3 text-xs text-red-700 dark:text-red-300 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{subError}</span>
+          </div>
+        )}
+        {cancelNotice && (
+          <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-500/30 p-3 text-xs text-emerald-800 dark:text-emerald-200">
+            {cancelNotice}
+          </div>
+        )}
+
+        {subSnapshot && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {[
+                { key: 'aiMessages', label: 'AI Tutor questions', limit: subSnapshot.limits.aiMessagesPerDay },
+                { key: 'quizGenerations', label: 'Quiz generations', limit: subSnapshot.limits.quizGenerationsPerDay },
+                { key: 'answerChecks', label: 'Answer rubric checks', limit: subSnapshot.limits.answerChecksPerDay },
+                { key: 'podcasts', label: 'Audio podcasts', limit: subSnapshot.limits.podcastsPerDay },
+                { key: 'examPlans', label: '30-day exam plans', limit: subSnapshot.limits.examPlansPerDay },
+              ].map((meter) => {
+                const used = subSnapshot.usage[meter.key] || 0;
+                const rem = subSnapshot.remaining[meter.key] ?? Math.max(0, meter.limit - used);
+                const pct = meter.limit > 0 ? Math.min(100, Math.round((used / meter.limit) * 100)) : 0;
+                return (
+                  <div
+                    key={meter.key}
+                    className="rounded-xl bg-[#F8F9FA] dark:bg-[#0B1021] border border-slate-200/80 dark:border-white/10 p-3.5 space-y-2"
+                  >
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-[#374151] dark:text-slate-200">{meter.label}</span>
+                      <span className="font-mono font-semibold tabular-nums text-[#111827] dark:text-white">
+                        {used}/{meter.limit}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all ${
+                          pct >= 100
+                            ? 'bg-[#DC2626]'
+                            : pct >= 75
+                              ? 'bg-[#D97706]'
+                              : 'bg-[#2563EB] dark:bg-[#FBBF24]'
+                        }`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <div className="text-[11px] text-[#6B7280] dark:text-slate-400 tabular-nums">
+                      {rem} remaining today
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#6B7280] dark:text-slate-400">
+              <span>
+                Daily limits reset at{' '}
+                <strong className="font-mono text-[#111827] dark:text-slate-200">
+                  {new Date(subSnapshot.resetsAt).toUTCString()}
+                </strong>
+                . Saved notes and Mistake Vault are always preserved.
+              </span>
+              {subSnapshot.subscription?.status === 'active' &&
+                !subSnapshot.subscription.cancelAtPeriodEnd &&
+                user?.email && (
+                  <button
+                    type="button"
+                    disabled={canceling}
+                    onClick={() => void handleCancelRenewal()}
+                    className="text-xs font-semibold text-red-600 dark:text-red-300 hover:underline cursor-pointer disabled:opacity-60"
+                  >
+                    {canceling ? 'Canceling…' : 'Cancel Renewal'}
+                  </button>
+                )}
+            </div>
+
+            {subSnapshot.billingHistory.length > 0 && (
+              <div className="pt-3 border-t border-slate-100 dark:border-white/10 space-y-2">
+                <div className="text-xs font-semibold text-[#111827] dark:text-white">
+                  Recent Payment Submissions
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="text-[#6B7280] dark:text-slate-400 border-b border-slate-100 dark:border-white/10">
+                        <th className="py-2 pr-3 font-medium">Date</th>
+                        <th className="py-2 pr-3 font-medium">Plan</th>
+                        <th className="py-2 pr-3 font-medium">Amount</th>
+                        <th className="py-2 pr-3 font-medium">Ref Code</th>
+                        <th className="py-2 font-medium">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-white/5 tabular-nums">
+                      {subSnapshot.billingHistory.map((item) => (
+                        <tr key={item.id}>
+                          <td className="py-2 pr-3 text-[#6B7280] dark:text-slate-400">
+                            {new Date(item.created_at).toLocaleDateString()}
+                          </td>
+                          <td className="py-2 pr-3 font-medium text-[#111827] dark:text-white">
+                            {item.plan_name}
+                          </td>
+                          <td className="py-2 pr-3 font-mono">NPR {item.amount_npr.toLocaleString()}</td>
+                          <td className="py-2 pr-3 font-mono">{item.transaction_code}</td>
+                          <td className="py-2 capitalize font-semibold">{item.status}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100 dark:border-white/10">
           {onExportData && (
             <button
               type="button"

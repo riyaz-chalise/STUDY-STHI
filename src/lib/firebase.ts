@@ -284,7 +284,7 @@ export async function saveStudyProfileToCloud(
     coins: Math.max(0, Math.min(1000000, Math.round(progress.coins))),
     completedQuizzes: Math.max(0, Math.min(100000, Math.round(progress.completedQuizzes))),
     doubtsSolved: Math.max(0, Math.min(100000, Math.round(progress.doubtsSolved))),
-    selectedPlanId: ['free', 'sathi', 'board-pro', 'topper-plus'].includes(progress.selectedPlanId)
+    selectedPlanId: ['free', 'plus', 'premium', 'sathi', 'board-pro', 'topper-plus'].includes(progress.selectedPlanId)
       ? progress.selectedPlanId
       : 'free',
     offlineEnabled: Boolean(progress.offlineEnabled),
