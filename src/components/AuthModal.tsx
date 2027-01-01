@@ -203,17 +203,17 @@ export function AuthModal({
                   <span className="w-9 h-9 rounded-xl bg-white inline-flex items-center justify-center overflow-hidden shadow-sm shrink-0">
                     <img
                       src="/assets/aistudio/image_5b3e3bce_9112a767.jpg"
-                      alt="Study Sathi logo"
+                      alt="Gyanzy logo"
                       className="w-full h-full object-contain scale-110"
                     />
                   </span>
-                  <span className="font-display font-bold text-base tracking-tight">Study Sathi</span>
+                  <span className="font-display font-bold text-base tracking-tight">Gyanzy</span>
                 </div>
 
                 <div className="rounded-2xl bg-[#F4F3EE] p-2 shadow-lg ring-1 ring-white/20 overflow-hidden">
                   <img
                     src="/assets/aistudio/image_ceea99f8_6fc657c2.jpg"
-                    alt="Study Sathi felt mascot logo"
+                    alt="Gyanzy felt mascot logo"
                     className="w-full h-44 object-cover rounded-xl"
                   />
                 </div>

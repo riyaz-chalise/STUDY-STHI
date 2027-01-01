@@ -1,7 +1,7 @@
-# Study Sathi Brand Guidelines (v1.0)
+# Gyanzy Brand Guidelines (v1.0)
 
 ## 1. Brand Strategy
-- **Brand Name**: Study Sathi
+- **Brand Name**: Gyanzy
 - **Mission**: Help every student understand concepts deeply with calm, honest, hint-first guidance—regardless of country, device, or budget.
 - **Vision**: A globally trusted, ad-free learning companion where students build real mastery rather than copying shortcuts.
 - **Positioning**: Global student study studio with a permanent **Free Forever** plan (`NPR 0 / no card / no expiry`) and optional regional curriculum tracks including Nepal CDC, BLE (Class 8), SEE (Class 10), and NEB (Classes 11–12).

@@ -841,7 +841,7 @@ export function ChatTutorWorkspace({
               <PanelLeft className="w-4 h-4" />
             </button>
             <h2 className="font-display text-sm font-bold text-[#111827] dark:text-white truncate">
-              {activeConversation ? activeConversation.title : 'Study Sathi AI Tutor'}
+              {activeConversation ? activeConversation.title : 'Gyanzy AI Tutor'}
             </h2>
           </div>
 
@@ -1158,7 +1158,7 @@ export function ChatTutorWorkspace({
                     }
                   }}
                   placeholder={`Ask a ${subject} question… (Enter to send, Shift+Enter for new line)`}
-                  aria-label="Message Study Sathi AI Tutor"
+                  aria-label="Message Gyanzy AI Tutor"
                   className="flex-1 bg-transparent text-sm text-[#111827] dark:text-white placeholder:text-[#9CA3AF] resize-none focus:outline-none py-1.5 max-h-[180px]"
                 />
 

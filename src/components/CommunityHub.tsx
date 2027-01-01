@@ -276,7 +276,7 @@ export function CommunityHub({
         <div className="space-y-1.5 max-w-2xl">
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2563EB] dark:text-[#FBBF24]">
             <Users className="w-4 h-4" />
-            Study Sathi Student Community
+            Gyanzy Student Community
           </div>
           <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#111827] dark:text-white">
             You belong here. Ask freely and learn together.
@@ -331,7 +331,7 @@ export function CommunityHub({
         </div>
         {announcements.length === 0 ? (
           <p className="text-xs text-[#6B7280] dark:text-slate-400">
-            No official announcements have been published yet. Updates from authorized Study Sathi coordinators will appear here.
+            No official announcements have been published yet. Updates from authorized Gyanzy coordinators will appear here.
           </p>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -493,7 +493,7 @@ export function CommunityHub({
             No discussions yet. Start the first one.
           </h3>
           <p className="text-xs text-[#6B7280] dark:text-slate-400 max-w-md mx-auto leading-relaxed">
-            Study Sathi never creates fake posts or pretend members. Be the first to ask a question, share a study tip, or post a project you are proud of.
+            Gyanzy never creates fake posts or pretend members. Be the first to ask a question, share a study tip, or post a project you are proud of.
           </p>
           <button
             type="button"

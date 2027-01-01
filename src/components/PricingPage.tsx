@@ -54,8 +54,8 @@ const PRICING_FAQ = [
     a: 'Yes. Free Forever is NPR 0 with no credit card, no forced trial countdown, and no expiry date. When you reach a daily AI allowance, your notes, flashcards, quiz history, and Mistake Vault stay completely saved and your daily limits reset at 00:00 UTC.',
   },
   {
-    q: 'Can students outside Nepal use Study Sathi?',
-    a: 'Yes. Study Sathi welcomes learners anywhere in the world. The core AI Tutor, quiz builder, flashcards, answer checker, focus timer, and Mistake Vault work for any subject, with optional regional tracks for Nepal CDC, BLE, SEE, and NEB exams.',
+    q: 'Can students outside Nepal use Gyanzy?',
+    a: 'Yes. Gyanzy welcomes learners anywhere in the world. The core AI Tutor, quiz builder, flashcards, answer checker, focus timer, and Mistake Vault work for any subject, with optional regional tracks for Nepal CDC, BLE, SEE, and NEB exams.',
   },
   {
     q: 'What happens if I hit a daily AI usage limit?',
@@ -417,7 +417,7 @@ export function PricingPage({
             <SectionHeading
               kicker="Live Allowance Table"
               title="Compare exact daily limits"
-              description="All daily allowances are enforced server-side and reset automatically at 00:00 UTC. Plans and limits can be adjusted transparently by the Study Sathi admin configuration."
+              description="All daily allowances are enforced server-side and reset automatically at 00:00 UTC. Plans and limits can be adjusted transparently by the Gyanzy admin configuration."
             />
 
             <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 overflow-x-auto">
@@ -536,7 +536,7 @@ export function PricingPage({
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="inline-flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-[#059669]" />
-            <span>Study Sathi · Honest learning for students worldwide</span>
+            <span>Gyanzy · Honest learning for students worldwide</span>
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <button type="button" onClick={() => onNavigate('/brand')} className="hover:underline cursor-pointer">Brand</button>

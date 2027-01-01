@@ -8,7 +8,7 @@
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
-/* Study Sathi — Shared Brand Design Tokens (Day & Night Owl Themes) */
+/* Gyanzy — Shared Brand Design Tokens (Day & Night Owl Themes) */
 :root {
   --brand-primary: #2563EB;        /* RGB: 37, 99, 235 — Trust & Clarity Cobalt */
   --brand-primary-hover: #1D4ED8;  /* RGB: 29, 78, 216 */

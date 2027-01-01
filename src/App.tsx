@@ -216,89 +216,89 @@ const ROUTE_META: Record<
   { title: string; description: string; indexable: boolean }
 > = {
   '/': {
-    title: 'Study Sathi — Global Hint-First AI Study Studio (Free Forever)',
+    title: 'Gyanzy — Global Hint-First AI Study Studio (Free Forever)',
     description:
       'Open to students worldwide with a permanent Free Forever plan. Hint-first bilingual AI tutor, answer checker, mock quizzes, Mistake Vault, and optional Nepal CDC/BLE/SEE/NEB tracks.',
     indexable: true,
   },
   '/pricing': {
-    title: 'Pricing — Study Sathi (Free Forever, Plus & Premium)',
+    title: 'Pricing — Gyanzy (Free Forever, Plus & Premium)',
     description:
       'Transparent pricing for students worldwide: Free Forever (NPR 0, no card), Plus (NPR 299/mo), Premium (NPR 499/mo), and upcoming School plan.',
     indexable: true,
   },
   '/brand': {
-    title: 'Brand Guidelines & Social Media Kit — Study Sathi',
+    title: 'Brand Guidelines & Social Media Kit — Gyanzy',
     description:
-      'Official Study Sathi logo lockups, HEX/RGB design tokens, English & Nepali typography, UI primitives, voice guidelines, and social media templates.',
+      'Official Gyanzy logo lockups, HEX/RGB design tokens, English & Nepali typography, UI primitives, voice guidelines, and social media templates.',
     indexable: true,
   },
   '/community': {
-    title: 'Student Community — Study Sathi',
+    title: 'Student Community — Gyanzy',
     description:
       'A genuine, welcoming space for students to discuss concepts, share study tips, collaborate in study groups, and showcase real projects.',
     indexable: true,
   },
   '/events': {
-    title: 'Events, Challenges & Certificates — Study Sathi',
+    title: 'Events, Challenges & Certificates — Gyanzy',
     description:
-      'Register for official Study Sathi learning challenges, submit projects, and view verified digital participation certificates.',
+      'Register for official Gyanzy learning challenges, submit projects, and view verified digital participation certificates.',
     indexable: true,
   },
   '/verify': {
-    title: 'Verify Digital Certificate — Study Sathi',
+    title: 'Verify Digital Certificate — Gyanzy',
     description:
-      'Publicly verify Study Sathi digital certificates by certificate ID or QR code. Participation certificates are non-accredited.',
+      'Publicly verify Gyanzy digital certificates by certificate ID or QR code. Participation certificates are non-accredited.',
     indexable: true,
   },
   '/about': {
-    title: 'About Study Sathi — Hint-First Learning for Students Worldwide',
+    title: 'About Gyanzy — Hint-First Learning for Students Worldwide',
     description:
-      'Learn how Study Sathi helps students globally revise calmly with hint-first tutoring, a Free Forever plan, and optional Nepal CDC, BLE, SEE, and NEB tracks.',
+      'Learn how Gyanzy helps students globally revise calmly with hint-first tutoring, a Free Forever plan, and optional Nepal CDC, BLE, SEE, and NEB tracks.',
     indexable: true,
   },
   '/faq': {
-    title: 'FAQ — Study Sathi Questions & Answers',
+    title: 'FAQ — Gyanzy Questions & Answers',
     description:
-      'Direct answers about Study Sathi’s hint-first method, Class 1–12 coverage, pricing, privacy, and data deletion controls.',
+      'Direct answers about Gyanzy’s hint-first method, Class 1–12 coverage, pricing, privacy, and data deletion controls.',
     indexable: true,
   },
   '/contact': {
-    title: 'Contact & Support — Study Sathi',
+    title: 'Contact & Support — Gyanzy',
     description:
-      'Send feedback, report bugs, ask about school links, or request account data deletion from Study Sathi.',
+      'Send feedback, report bugs, ask about school links, or request account data deletion from Gyanzy.',
     indexable: true,
   },
   '/privacy': {
-    title: 'Privacy Policy — Study Sathi',
+    title: 'Privacy Policy — Gyanzy',
     description:
-      'How Study Sathi handles account identity, Firestore progress storage, AI tutoring inputs, essential local storage, and student data safety.',
+      'How Gyanzy handles account identity, Firestore progress storage, AI tutoring inputs, essential local storage, and student data safety.',
     indexable: true,
   },
   '/terms': {
-    title: 'Terms of Service — Study Sathi',
+    title: 'Terms of Service — Gyanzy',
     description:
-      'Terms of use, educational accuracy disclaimer, academic integrity guidelines, and manual eSewa payment terms for Study Sathi.',
+      'Terms of use, educational accuracy disclaimer, academic integrity guidelines, and manual eSewa payment terms for Gyanzy.',
     indexable: true,
   },
   '/login': {
-    title: 'Log In — Study Sathi',
-    description: 'Sign in to Study Sathi with Google or Email/Password.',
+    title: 'Log In — Gyanzy',
+    description: 'Sign in to Gyanzy with Google or Email/Password.',
     indexable: false,
   },
   '/signup': {
-    title: 'Create Account — Study Sathi',
-    description: 'Create your Study Sathi account to sync study progress and Mistake Vault across devices.',
+    title: 'Create Account — Gyanzy',
+    description: 'Create your Gyanzy account to sync study progress and Mistake Vault across devices.',
     indexable: false,
   },
   '/dashboard': {
-    title: 'Study Dashboard — Study Sathi',
-    description: 'Your Study Sathi workspace for tutoring, quizzes, study packs, and progress.',
+    title: 'Study Dashboard — Gyanzy',
+    description: 'Your Gyanzy workspace for tutoring, quizzes, study packs, and progress.',
     indexable: false,
   },
   '/404': {
-    title: 'Page Not Found — Study Sathi',
-    description: 'The requested page could not be found on Study Sathi.',
+    title: 'Page Not Found — Gyanzy',
+    description: 'The requested page could not be found on Gyanzy.',
     indexable: false,
   },
 };
@@ -1161,7 +1161,7 @@ export default function App() {
   const handleExportData = () => {
     const payload = {
       exportedAt: new Date().toISOString(),
-      app: 'Study Sathi',
+      app: 'Gyanzy',
       gradeBand,
       role: accountRole,
       progress,
@@ -1176,7 +1176,7 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `study-sathi-export-${getTodayKey()}.json`;
+    link.download = `gyanzy-export-${getTodayKey()}.json`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1444,7 +1444,7 @@ export default function App() {
     );
   }
 
-  // Original Study Sathi Landing Page with Start Free & Log In / Sign Up CTAs
+  // Original Gyanzy Landing Page with Start Free & Log In / Sign Up CTAs
   if (view === 'landing') {
     return (
       <MotionConfig reducedMotion="user">
@@ -1618,7 +1618,7 @@ export default function App() {
               className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 sm:max-w-md z-40 rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/15 shadow-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3 text-xs"
             >
               <p className="text-[#4B5563] dark:text-slate-300 leading-relaxed flex-1">
-                Study Sathi uses essential browser storage for theme and study progress—no ad trackers.{' '}
+                Gyanzy uses essential browser storage for theme and study progress—no ad trackers.{' '}
                 <button
                   type="button"
                   onClick={() => navigatePath('/privacy')}

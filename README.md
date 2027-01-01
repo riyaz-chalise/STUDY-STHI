@@ -1,8 +1,8 @@
-# Study Sathi
+# Gyanzy
 
 Hint-first bilingual AI study studio for Nepali students (Classes 1–12), aligned with Nepal CDC, BLE (Class 8), SEE (Class 10), and NEB (Classes 11–12) curricula.
 
-> **Zero Fake Data Policy:** Dashboards start at `0` with clear empty states. Progress, quizzes, Mistake Vault entries, and leaderboard entries are generated solely from real user actions. Study Sathi is an independent educational tool and is not officially affiliated with CDC, NEB, or the Government of Nepal.
+> **Zero Fake Data Policy:** Dashboards start at `0` with clear empty states. Progress, quizzes, Mistake Vault entries, and leaderboard entries are generated solely from real user actions. Gyanzy is an independent educational tool and is not officially affiliated with CDC, NEB, or the Government of Nepal.
 
 ## Tech Stack
 
@@ -37,7 +37,7 @@ Copy `.env.example` to `.env` (or configure in **Settings > Secrets** on your ho
 | `ADMIN_PASSWORD` | Recommended | Overrides one-time first-run admin setup passcode for manual eSewa payment review. |
 | `RESEND_API_KEY` | Optional (free tier) | Sends email alerts to `ALERT_EMAIL` when new manual eSewa proofs arrive. |
 | `ALERT_EMAIL` | Optional | Recipient email address for payment alert notifications. |
-| `EMAIL_FROM` | Optional | Verified sender address for Resend alerts (defaults to `Study Sathi <onboarding@resend.dev>`). |
+| `EMAIL_FROM` | Optional | Verified sender address for Resend alerts (defaults to `Gyanzy <onboarding@resend.dev>`). |
 | `APP_URL` | Optional | Explicit public origin (e.g. `https://yourdomain.com`) used for dynamic `/robots.txt` and `/sitemap.xml`. |
 | `PORT` | Optional | Server port (defaults to `3000`). |
 

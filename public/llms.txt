@@ -1,4 +1,4 @@
-# Study Sathi
+# Gyanzy
 
 > Global hint-first AI study studio welcoming students worldwide, with a permanent Free Forever plan and optional regional tracks for Nepal CDC, BLE (Class 8), SEE (Class 10), and NEB (Classes 11–12) curricula.
 
@@ -28,8 +28,8 @@
 - **School**: Future release (not yet launched)
 
 ## Brand & Disclosures
-- Brand Name: Study Sathi
+- Brand Name: Gyanzy
 - Languages: English (`en`), Nepali (`ne` / Devanagari)
 - Audience: Global students (optional Nepal regional curriculum tracks)
-- Independence Notice: Study Sathi is an independent study tool and is not officially affiliated with CDC, NEB, or the Government of Nepal.
+- Independence Notice: Gyanzy is an independent study tool and is not officially affiliated with CDC, NEB, or the Government of Nepal.
 - AI Notice: AI-powered endpoints require a server-side `GEMINI_API_KEY` and may occasionally produce errors; students should verify key facts against official textbooks.

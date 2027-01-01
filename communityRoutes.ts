@@ -172,7 +172,7 @@ export interface DraftEventTemplate {
 export const EVENT_2027_DRAFT_TEMPLATES: DraftEventTemplate[] = [
   {
     templateKey: 'learning-week-2027',
-    title: 'Study Sathi Learning Week 2027',
+    title: 'Gyanzy Learning Week 2027',
     category: 'learning_week',
     description: 'Concept draft: a welcoming week of daily curiosity prompts, short quizzes, creative explanations, and peer knowledge sharing.',
     eligibility: 'Set actual grade/age eligibility before publishing.',
@@ -425,7 +425,7 @@ export function registerCommunityRoutes(
       ? categoryRaw
       : 'update';
     const eventId = cleanText(req.body?.eventId, 80) || undefined;
-    const publishedBy = cleanText(req.body?.publishedBy || 'Study Sathi Team', 80);
+    const publishedBy = cleanText(req.body?.publishedBy || 'Gyanzy Team', 80);
 
     if (title.length < 3 || body.length < 10) {
       res.status(400).json({ error: 'Please include a clear title and message.' });
@@ -930,7 +930,7 @@ export function registerCommunityRoutes(
         found: false,
         valid: false,
         status: 'not_found',
-        error: 'No Study Sathi certificate matches that ID.',
+        error: 'No Gyanzy certificate matches that ID.',
       });
       return;
     }
@@ -951,7 +951,7 @@ export function registerCommunityRoutes(
       revokedReason: found.revokedReason,
       verificationUrl: `${getBaseUrl(req)}/verify/${encodeURIComponent(found.certId)}`,
       accreditationNotice:
-        'Issued by Study Sathi to recognize verified participation or completion within a Study Sathi activity. Does not imply external government or academic accreditation unless explicitly stated.',
+        'Issued by Gyanzy to recognize verified participation or completion within a Gyanzy activity. Does not imply external government or academic accreditation unless explicitly stated.',
     });
   });
 
@@ -1058,7 +1058,7 @@ export function registerCommunityRoutes(
       description,
       category: (cleanText(req.body?.category || 'other', 30) as EventRecord['category']),
       coverNote: cleanText(req.body?.coverNote, 120),
-      organizerName: cleanText(req.body?.organizerName || 'Study Sathi Team', 100),
+      organizerName: cleanText(req.body?.organizerName || 'Gyanzy Team', 100),
       eligibility: cleanText(req.body?.eligibility, 500),
       rules: cleanText(req.body?.rules, 1200),
       participationInstructions: cleanText(req.body?.participationInstructions, 1200),
@@ -1213,7 +1213,7 @@ export function registerCommunityRoutes(
       achievementNote,
       issuerName,
       issuerTitle,
-      issuerOrg: 'Study Sathi',
+      issuerOrg: 'Gyanzy',
       issuedAt: new Date().toISOString(),
       status: 'valid',
       correctionHistory: [],

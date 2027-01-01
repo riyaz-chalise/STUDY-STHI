@@ -1,4 +1,4 @@
--- Study Sathi — Cloudflare D1 Schema (Free Tier Compatible)
+-- Gyanzy — Cloudflare D1 Schema (Free Tier Compatible)
 CREATE TABLE IF NOT EXISTS payment_submissions (
   id TEXT PRIMARY KEY,
   user_email TEXT NOT NULL,

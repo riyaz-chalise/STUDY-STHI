@@ -276,7 +276,7 @@ export async function saveStudyProfileToCloud(
     : '2082';
   const payload = {
     ownerId: user.uid,
-    displayName: (user.displayName || 'Study Sathi Student').slice(0, 80),
+    displayName: (user.displayName || 'Gyanzy Student').slice(0, 80),
     ...(role && ['student', 'parent', 'teacher'].includes(role) ? { role } : {}),
     gradeBand,
     xp: Math.max(0, Math.min(1000000, Math.round(progress.xp))),
@@ -517,7 +517,7 @@ export async function ensureStudentLinkCode(user: User, gradeBand: GradeBand): P
   }
   await setDoc(doc(db, 'linkCodes', code), {
     studentId: user.uid,
-    displayName: (user.displayName || 'Study Sathi Student').slice(0, 80),
+    displayName: (user.displayName || 'Gyanzy Student').slice(0, 80),
     gradeBand,
     updatedAt: serverTimestamp(),
   });

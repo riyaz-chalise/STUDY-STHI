@@ -108,10 +108,10 @@ export function BrandKitPage({ theme, onToggleTheme, onNavigate }: BrandKitPageP
             Brand Guidelines &amp; Social Media Kit · v1.0
           </p>
           <h1 className="font-display text-4xl sm:text-5xl font-extrabold tracking-[-0.04em] leading-[1.06] [text-wrap:balance]">
-            Study Sathi Brand System
+            Gyanzy Brand System
           </h1>
           <p className="text-base sm:text-lg text-[#4B5563] dark:text-slate-300 leading-relaxed">
-            Our master visual and verbal reference—derived directly from the Study Sathi landing page. Built for clarity, trust, and calm focus for students worldwide.
+            Our master visual and verbal reference—derived directly from the Gyanzy landing page. Built for clarity, trust, and calm focus for students worldwide.
           </p>
         </section>
 
@@ -184,7 +184,7 @@ export function BrandKitPage({ theme, onToggleTheme, onNavigate }: BrandKitPageP
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {[
               'Do not stretch, skew, or crop the emblem inside a circle without padding.',
-              'Do not recolor "Study Sathi" with unapproved gradients or low-contrast neon.',
+              'Do not recolor "Gyanzy" with unapproved gradients or low-contrast neon.',
               'Do not place the dark-ink wordmark on dark photography without a solid backing.',
             ].map((rule) => (
               <div
@@ -333,7 +333,7 @@ export function BrandKitPage({ theme, onToggleTheme, onNavigate }: BrandKitPageP
           <SectionHeading
             kicker="06 · Social Media Kit"
             title="Live layout templates"
-            description="Built directly with Study Sathi’s design tokens for Instagram, Reels/Stories, YouTube thumbnails, and LinkedIn/Facebook announcements."
+            description="Built directly with Gyanzy’s design tokens for Instagram, Reels/Stories, YouTube thumbnails, and LinkedIn/Facebook announcements."
           />
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -420,7 +420,7 @@ export function BrandKitPage({ theme, onToggleTheme, onNavigate }: BrandKitPageP
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="inline-flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-[#059669]" />
-            <span>Study Sathi Brand System · Version 1.0</span>
+            <span>Gyanzy Brand System · Version 1.0</span>
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <button type="button" onClick={() => onNavigate('/pricing')} className="hover:underline cursor-pointer">Pricing</button>

@@ -35,7 +35,7 @@ export const PRICING_PLANS_PHASE2: PricingPlan[] = [
   },
   {
     id: 'sathi',
-    name: 'Sathi Pass',
+    name: 'Gyanzy Pass',
     priceMonthly: 299,
     tagline: 'Expanded daily practice and parent schedule tools for school learners.',
     bestFor: 'Primary & Middle School (Grades 1–8)',
@@ -54,7 +54,7 @@ export const PRICING_PLANS_PHASE2: PricingPlan[] = [
     tagline: 'Built for high school exams with step-by-step rubric answer checking.',
     bestFor: 'High School & SEE (Grades 9–10)',
     features: [
-      'Everything in Sathi Pass',
+      'Everything in Gyanzy Pass',
       'Handwritten answer rubric checker',
       'Sure-Shot exam vault & mock sprints',
       'Cloud sync across phone & laptop',

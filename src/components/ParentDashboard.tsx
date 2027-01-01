@@ -89,7 +89,7 @@ export function ParentDashboard({
 
   const maxMinutes = Math.max(...child.dailyMinutes.map((d) => d.mins), 90);
 
-  const whatsappMessage = `Namaste ${child.parentName}, Study Sathi Friday Report for ${child.name} (${child.gradeLabel}):
+  const whatsappMessage = `Namaste ${child.parentName}, Gyanzy Friday Report for ${child.name} (${child.gradeLabel}):
 • Study time this week: ${child.weeklyHours} hrs (Goal: ${child.goalHours} hrs)
 • Avg mock score: ${child.avgScore}% (↑${child.scoreDelta}%)
 • Doubts solved this month: ${totalDoubts} (~NPR ${tuitionValueNpr.toLocaleString()} home tuition value)
@@ -97,7 +97,7 @@ export function ParentDashboard({
 • Strongest: ${child.strongestSubject}${
     lastQuizNote ? `\n• Latest session: ${lastQuizNote}` : ''
   }
-Renew with eSewa / Khalti inside Study Sathi.`;
+Renew with eSewa / Khalti inside Gyanzy.`;
 
   const handleCopy = async () => {
     try {
@@ -427,7 +427,7 @@ Renew with eSewa / Khalti inside Study Sathi.`;
                         Evening Study Shield
                       </h3>
                       <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                        Keeps Study Sathi open while blocking TikTok, YouTube, Instagram, and games.
+                        Keeps Gyanzy open while blocking TikTok, YouTube, Instagram, and games.
                       </p>
                     </div>
 
@@ -555,7 +555,7 @@ Renew with eSewa / Khalti inside Study Sathi.`;
 
               <div className="lg:w-[400px] rounded-2xl bg-white dark:bg-[#0B1021] border border-[#BBF7D0] dark:border-white/10 p-4 shadow-sm text-xs text-[#111827] dark:text-slate-100 whitespace-pre-line leading-relaxed">
                 <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100 dark:border-white/10">
-                  <span className="font-semibold text-[#059669] dark:text-[#10B981]">Study Sathi · Friday Proof</span>
+                  <span className="font-semibold text-[#059669] dark:text-[#10B981]">Gyanzy · Friday Proof</span>
                   <span className="font-mono text-[11px] text-slate-400">17:00</span>
                 </div>
                 {whatsappMessage}

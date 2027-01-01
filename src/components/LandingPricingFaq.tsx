@@ -11,8 +11,8 @@ interface LandingPricingFaqProps {
 
 const LANDING_FAQS = [
   {
-    q: 'Who can join Study Sathi?',
-    a: 'Any student worldwide can join Study Sathi. While we maintain dedicated regional tracks for Nepal CDC, BLE, SEE, and NEB exams, our hint-first AI Tutor, quizzes, flashcards, answer checker, focus timer, and Mistake Vault work across school and university subjects globally.',
+    q: 'Who can join Gyanzy?',
+    a: 'Any student worldwide can join Gyanzy. While we maintain dedicated regional tracks for Nepal CDC, BLE, SEE, and NEB exams, our hint-first AI Tutor, quizzes, flashcards, answer checker, focus timer, and Mistake Vault work across school and university subjects globally.',
   },
   {
     q: 'Is the Free Forever plan limited by a trial countdown?',
@@ -20,7 +20,7 @@ const LANDING_FAQS = [
   },
   {
     q: 'How does hint-first tutoring help students learn better?',
-    a: 'Instead of returning a bare answer to copy, Study Sathi breaks the problem into core concepts, step-by-step hints in English or Nepali, and a quick check question before revealing the final check answer.',
+    a: 'Instead of returning a bare answer to copy, Gyanzy breaks the problem into core concepts, step-by-step hints in English or Nepali, and a quick check question before revealing the final check answer.',
   },
   {
     q: 'Do you show fake reviews, user counts, or leaderboards?',
@@ -61,7 +61,7 @@ export function LandingPricingFaq({
           align="center"
           kicker="Global Student Brand"
           title="Built for calm learning, open to every student"
-          description="Study Sathi combines hint-first AI coaching, bilingual English & Nepali clarity, and distraction-free study tools without ads or inflated promises."
+          description="Gyanzy combines hint-first AI coaching, bilingual English & Nepali clarity, and distraction-free study tools without ads or inflated promises."
         />
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">

@@ -208,13 +208,13 @@ export function EventsAndCertificatesHub({
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2563EB] dark:text-[#FBBF24]">
             <CalendarDays className="w-4 h-4" />
-            Study Sathi 2027 · Events &amp; Digital Certificates
+            Gyanzy 2027 · Events &amp; Digital Certificates
           </div>
           <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#111827] dark:text-white">
             Confirmed Events, Challenges &amp; Certificates
           </h2>
           <p className="text-xs sm:text-sm text-[#4B5563] dark:text-slate-300">
-            Only events officially approved and published by an authorized Study Sathi coordinator appear here. Certificates are issued only after verified participation.
+            Only events officially approved and published by an authorized Gyanzy coordinator appear here. Certificates are issued only after verified participation.
           </p>
         </div>
 
@@ -536,7 +536,7 @@ export function EventsAndCertificatesHub({
             </div>
 
             <p className="text-[10px] text-[#9CA3AF] leading-relaxed">
-              This digital certificate recognizes verified participation within a Study Sathi activity and does not imply external government or academic accreditation unless explicitly stated. Verify anytime at {previewCert.verificationUrl}.
+              This digital certificate recognizes verified participation within a Gyanzy activity and does not imply external government or academic accreditation unless explicitly stated. Verify anytime at {previewCert.verificationUrl}.
             </p>
           </div>
         </div>

@@ -194,13 +194,13 @@ function buildBrandedEmailHtml(opts: {
   isEssential?: boolean;
   recipientEmail?: string;
 }): string {
-  const safeBase = /^https?:\/\//i.test(opts.baseUrl) ? opts.baseUrl : 'https://studysathi.pages.dev';
+  const safeBase = /^https?:\/\//i.test(opts.baseUrl) ? opts.baseUrl : 'https://gyanzy.pages.dev';
   const logoUrl = `${safeBase}/pwa-192x192.png`;
   const safeCtaUrl = opts.ctaUrl && /^https?:\/\//i.test(opts.ctaUrl) ? opts.ctaUrl : safeBase;
   const prefsUrl = `${safeBase}/dashboard`;
   const unsubNote = opts.isEssential
-    ? 'This is an essential account or security notification from Study Sathi.'
-    : `You received this because you enabled these updates in your Study Sathi preferences. Manage or unsubscribe anytime at ${escapeHtml(prefsUrl)}.`;
+    ? 'This is an essential account or security notification from Gyanzy.'
+    : `You received this because you enabled these updates in your Gyanzy preferences. Manage or unsubscribe anytime at ${escapeHtml(prefsUrl)}.`;
 
   const metaHtml = opts.metaRows && opts.metaRows.length > 0
     ? `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:20px 0;background:#F8F9FA;border:1px solid #E5E7EB;border-radius:10px;">
@@ -255,10 +255,10 @@ function buildBrandedEmailHtml(opts: {
                 <table role="presentation" cellpadding="0" cellspacing="0">
                   <tr>
                     <td style="padding-right:10px;vertical-align:middle;">
-                      <img src="${escapeHtml(logoUrl)}" width="36" height="36" alt="Study Sathi" style="display:block;border-radius:8px;border:1px solid #E5E7EB;" />
+                      <img src="${escapeHtml(logoUrl)}" width="36" height="36" alt="Gyanzy" style="display:block;border-radius:8px;border:1px solid #E5E7EB;" />
                     </td>
                     <td style="vertical-align:middle;font-family:Arial,Helvetica,sans-serif;font-size:18px;font-weight:800;color:#111827;">
-                      Study <span style="color:#2563EB;">Sathi</span>
+                      Gyanzy
                     </td>
                   </tr>
                 </table>
@@ -276,13 +276,13 @@ function buildBrandedEmailHtml(opts: {
             <tr>
               <td style="padding:18px 28px 24px 28px;background-color:#F8F9FA;border-top:1px solid #E5E7EB;">
                 <p style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#6B7280;font-family:Arial,Helvetica,sans-serif;">
-                  Need help? Visit <a href="${escapeHtml(safeBase + '/contact')}" style="color:#2563EB;text-decoration:none;">Study Sathi Support</a>.
+                  Need help? Visit <a href="${escapeHtml(safeBase + '/contact')}" style="color:#2563EB;text-decoration:none;">Gyanzy Support</a>.
                 </p>
                 <p style="margin:0 0 6px 0;font-size:11px;line-height:1.5;color:#9CA3AF;font-family:Arial,Helvetica,sans-serif;">
                   ${unsubNote}
                 </p>
                 <p style="margin:0;font-size:11px;color:#9CA3AF;font-family:Arial,Helvetica,sans-serif;">
-                  © ${new Date().getFullYear()} Study Sathi · Hint-First Learning for Students Worldwide.
+                  © ${new Date().getFullYear()} Gyanzy · Hint-First Learning for Students Worldwide.
                 </p>
               </td>
             </tr>
@@ -578,7 +578,7 @@ export async function dispatchNotificationEvent(event: DispatchEventPayload): Pr
         title: event.title,
         bodyLines: event.bodyLines,
         metaRows: event.metaRows,
-        ctaLabel: event.ctaLabel || 'Open Study Sathi',
+        ctaLabel: event.ctaLabel || 'Open Gyanzy',
         ctaUrl,
         isEssential: category === 'essential',
         recipientEmail: event.studentEmail,
@@ -592,7 +592,7 @@ export async function dispatchNotificationEvent(event: DispatchEventPayload): Pr
         '',
         ...(event.metaRows || []).map((r) => `${r.label}: ${r.value}`),
         '',
-        `Open Study Sathi: ${ctaUrl}`,
+        `Open Gyanzy: ${ctaUrl}`,
       ].join('\n');
 
       results.student = await sendViaResend({
@@ -615,7 +615,7 @@ export async function dispatchNotificationEvent(event: DispatchEventPayload): Pr
     const html = buildBrandedEmailHtml({
       baseUrl: appBaseUrl,
       preheader: `[Admin] ${event.title}`,
-      greeting: 'Study Sathi Admin Alert',
+      greeting: 'Gyanzy Admin Alert',
       title: event.title,
       bodyLines: adminLines,
       metaRows: [
@@ -628,7 +628,7 @@ export async function dispatchNotificationEvent(event: DispatchEventPayload): Pr
       isEssential: true,
     });
     const text = [
-      `[Study Sathi Admin] ${event.title}`,
+      `[Gyanzy Admin] ${event.title}`,
       `Event: ${event.eventType}`,
       '',
       ...adminLines,
@@ -644,7 +644,7 @@ export async function dispatchNotificationEvent(event: DispatchEventPayload): Pr
       recipient: settings.adminEmail,
       audience: 'admin',
       template: 'admin.event_alert',
-      subject: `[Study Sathi] ${event.subject || event.title}`,
+      subject: `[Gyanzy] ${event.subject || event.title}`,
       html,
       text,
     });
@@ -808,7 +808,7 @@ export function registerNotificationRoutes(
 
     const copyMap: Record<string, { title: string; lines: string[]; cta: string; path: string }> = {
       'user.registered': {
-        title: 'Welcome to Study Sathi',
+        title: 'Welcome to Gyanzy',
         lines: [
           'Your Free Forever learning workspace is ready. Take things at your own pace—asking questions and making mistakes are part of learning.',
           'Explore the hint-first AI Tutor, Notes, Mistake Vault, and Student Community whenever you are ready.',
@@ -823,9 +823,9 @@ export function registerNotificationRoutes(
         path: '/dashboard',
       },
       'user.logged_in': {
-        title: 'New sign-in to your Study Sathi account',
+        title: 'New sign-in to your Gyanzy account',
         lines: [
-          'We noticed a sign-in to your Study Sathi account today. If this was you, no action is needed.',
+          'We noticed a sign-in to your Gyanzy account today. If this was you, no action is needed.',
           'If you do not recognize this sign-in, please reset your password right away.',
         ],
         cta: 'Review Account Settings',
@@ -833,14 +833,14 @@ export function registerNotificationRoutes(
       },
       'user.password_reset_requested': {
         title: 'Password reset requested',
-        lines: ['A password reset email was requested for your Study Sathi account via Firebase Authentication. Follow the secure link sent to your inbox if this was you.'],
+        lines: ['A password reset email was requested for your Gyanzy account via Firebase Authentication. Follow the secure link sent to your inbox if this was you.'],
         cta: 'Return to Sign In',
         path: '/login',
       },
       'user.account_deleted': {
-        title: 'Your Study Sathi account has been deleted',
-        lines: ['We confirm that your account deletion request has been processed. Thank you for learning with Study Sathi—you are always welcome back anytime.'],
-        cta: 'Visit Study Sathi',
+        title: 'Your Gyanzy account has been deleted',
+        lines: ['We confirm that your account deletion request has been processed. Thank you for learning with Gyanzy—you are always welcome back anytime.'],
+        cta: 'Visit Gyanzy',
         path: '/',
       },
     };
@@ -932,11 +932,11 @@ export function registerNotificationRoutes(
     const { appBaseUrl } = getResendConfig();
     const html = buildBrandedEmailHtml({
       baseUrl: appBaseUrl,
-      preheader: 'Study Sathi Resend delivery test',
-      greeting: 'Study Sathi Admin Test',
+      preheader: 'Gyanzy Resend delivery test',
+      greeting: 'Gyanzy Admin Test',
       title: 'Email Automation Delivery Test',
       bodyLines: [
-        'This is a live test email requested from the Study Sathi Admin Control Centre via Resend.',
+        'This is a live test email requested from the Gyanzy Admin Control Centre via Resend.',
         'If you received this message, your sending domain, RESEND_API_KEY, and sender configuration are working properly.',
       ],
       metaRows: [
@@ -953,9 +953,9 @@ export function registerNotificationRoutes(
       recipient: target,
       audience: 'admin',
       template: 'admin.test_email',
-      subject: 'Study Sathi — Resend Test Email',
+      subject: 'Gyanzy — Resend Test Email',
       html,
-      text: `Study Sathi Resend Test Email sent to ${target} at ${new Date().toISOString()}`,
+      text: `Gyanzy Resend Test Email sent to ${target} at ${new Date().toISOString()}`,
     });
     res.status(entry.status === 'sent' ? 200 : 502).json({ entry });
   });

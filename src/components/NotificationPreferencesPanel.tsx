@@ -106,7 +106,7 @@ export function NotificationPreferencesPanel({ studentUid }: NotificationPrefere
     {
       key: 'productUpdates',
       label: 'Platform Updates',
-      desc: 'Occasional summaries of new Study Sathi learning features.',
+      desc: 'Occasional summaries of new Gyanzy learning features.',
     },
     {
       key: 'marketingEmails',

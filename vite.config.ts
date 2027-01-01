@@ -15,8 +15,8 @@ export default defineConfig(() => {
         includeAssets: ['favicon.ico', 'favicon-32.png', 'favicon-64.png', 'apple-touch-icon.png', 'og-image.jpg', 'robots.txt', 'sitemap.xml', 'llms.txt'],
         manifest: {
           id: '/',
-          name: 'Study Sathi — Student-First AI Study Studio',
-          short_name: 'Study Sathi',
+          name: 'Gyanzy — Student-First AI Study Studio',
+          short_name: 'Gyanzy',
           description: 'A welcoming, hint-first AI learning space and student community open to learners worldwide with a Free Forever plan.',
           theme_color: '#0B1021',
           background_color: '#0B1021',

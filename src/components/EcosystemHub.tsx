@@ -222,7 +222,7 @@ export function EcosystemHub({
                       {filteredLeaders.map((entry) => (
                         <tr key={entry.id}>
                           <td className="py-2.5 pr-3 font-semibold text-[#111827] dark:text-white">
-                            {entry.displayName || 'Study Sathi Learner'}{' '}
+                            {entry.displayName || 'Gyanzy Learner'}{' '}
                             <span className="font-normal text-[#6B7280] dark:text-slate-400">· {entry.gradeBand || gradeBand}</span>
                           </td>
                           <td className="py-2.5 px-3 text-[#4B5563] dark:text-slate-300">

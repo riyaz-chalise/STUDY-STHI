@@ -45,7 +45,7 @@ export function BrandMark({
     >
       <img
         src={BRAND_LOGO_SRC}
-        alt="Study Sathi emblem"
+        alt="Gyanzy emblem"
         className="w-full h-full object-contain scale-110"
       />
     </span>
@@ -55,7 +55,7 @@ export function BrandMark({
     <span
       className={`font-display font-extrabold tracking-[-0.03em] leading-none whitespace-nowrap ${TEXT_SIZES[size]} ${textTone}`}
     >
-      Study <span className={tone === 'dark' ? 'text-[#FBBF24]' : 'text-[#2563EB] dark:text-[#FBBF24]'}>Sathi</span>
+      Gyanzy
     </span>
   );
 

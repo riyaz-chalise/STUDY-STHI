@@ -24,15 +24,15 @@ interface InfoPagesProps {
 
 const FAQ_ITEMS = [
   {
-    q: 'How does Study Sathi prevent students from copying homework answers?',
-    a: 'Study Sathi follows a hint-first teaching method. Instead of handing out a raw answer immediately, the AI tutor explains the key formula or rule, provides step-by-step hints in English or Nepali, and asks a reflection question before letting the student reveal the final check answer.',
+    q: 'How does Gyanzy prevent students from copying homework answers?',
+    a: 'Gyanzy follows a hint-first teaching method. Instead of handing out a raw answer immediately, the AI tutor explains the key formula or rule, provides step-by-step hints in English or Nepali, and asks a reflection question before letting the student reveal the final check answer.',
   },
   {
     q: 'Which classes and curricula are supported?',
-    a: 'Study Sathi welcomes students worldwide for everyday homework, revision, quizzes, and concept coaching. Optional regional tracks are aligned around Nepal CDC school chapters, Class 8 BLE, Class 10 SEE, and Classes 11–12 NEB exam patterns.',
+    a: 'Gyanzy welcomes students worldwide for everyday homework, revision, quizzes, and concept coaching. Optional regional tracks are aligned around Nepal CDC school chapters, Class 8 BLE, Class 10 SEE, and Classes 11–12 NEB exam patterns.',
   },
   {
-    q: 'How much does Study Sathi cost?',
+    q: 'How much does Gyanzy cost?',
     a: 'Every student can use the Free Forever plan (NPR 0, no credit card, no expiry) with configurable daily AI allowances. Optional paid tiers are Plus (NPR 299/month or NPR 2,990/year) and Premium (NPR 499/month or NPR 4,990/year). A School plan is planned for a future release.',
   },
   {
@@ -40,12 +40,12 @@ const FAQ_ITEMS = [
     a: 'No forced registration barrier blocks you. You can open the dashboard in local browser mode immediately, or sign in with Google or Email/Password to sync your progress, Mistake Vault, and verified quiz scores privately to Firebase Firestore.',
   },
   {
-    q: 'What data does Study Sathi store and how can I delete it?',
+    q: 'What data does Gyanzy store and how can I delete it?',
     a: 'Local mode stores progress strictly in your browser storage (resettable anytime in Settings). Signed-in accounts store study progress, preferences, and Mistake Vault entries privately under your Firebase UID. You can request account or data removal anytime through the Contact form.',
   },
   {
-    q: 'Does Study Sathi guarantee exam grades or rankings?',
-    a: 'No. Study Sathi is an educational practice and tutoring tool designed to support consistent study habits and concept clarity. Actual exam performance depends on each student’s effort, school instruction, and official board exams.',
+    q: 'Does Gyanzy guarantee exam grades or rankings?',
+    a: 'No. Gyanzy is an educational practice and tutoring tool designed to support consistent study habits and concept clarity. Actual exam performance depends on each student’s effort, school instruction, and official board exams.',
   },
 ];
 
@@ -161,10 +161,10 @@ export function InfoPages({ page, theme, onToggleTheme, onNavigate }: InfoPagesP
         {page === 'about' && (
           <article className="space-y-6">
             <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight">
-              About Study Sathi
+              About Gyanzy
             </h1>
             <p className="text-base leading-relaxed text-[#4B5563] dark:text-slate-300">
-              Study Sathi is an independent, global-ready educational platform built for students everywhere—with optional regional tracks structured around Nepal CDC, BLE, SEE, and NEB curricula. Our goal is straightforward: make calm, hint-first revision accessible on everyday phones and laptops with a permanent Free Forever plan and zero ads.
+              Gyanzy is an independent, global-ready educational platform built for students everywhere—with optional regional tracks structured around Nepal CDC, BLE, SEE, and NEB curricula. Our goal is straightforward: make calm, hint-first revision accessible on everyday phones and laptops with a permanent Free Forever plan and zero ads.
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
               {[
@@ -195,7 +195,7 @@ export function InfoPages({ page, theme, onToggleTheme, onNavigate }: InfoPagesP
               ))}
             </div>
             <p className="text-xs text-[#6B7280] dark:text-slate-400 pt-2">
-              Note: Study Sathi is an independent study tool and is not officially affiliated with or endorsed by CDC, NEB, or the Government of Nepal.
+              Note: Gyanzy is an independent study tool and is not officially affiliated with or endorsed by CDC, NEB, or the Government of Nepal.
             </p>
           </article>
         )}
@@ -207,7 +207,7 @@ export function InfoPages({ page, theme, onToggleTheme, onNavigate }: InfoPagesP
                 Frequently Asked Questions
               </h1>
               <p className="text-sm text-[#6B7280] dark:text-slate-400 mt-2">
-                Direct answers about Study Sathi’s hint-first tutoring, curriculum coverage, pricing, and privacy.
+                Direct answers about Gyanzy’s hint-first tutoring, curriculum coverage, pricing, and privacy.
               </p>
             </div>
             <div className="space-y-3">
@@ -260,7 +260,7 @@ export function InfoPages({ page, theme, onToggleTheme, onNavigate }: InfoPagesP
                     Message received
                   </h2>
                   <p className="text-xs text-emerald-800 dark:text-emerald-200/90">
-                    Thank you for writing to Study Sathi. Your message has been saved securely for review.
+                    Thank you for writing to Gyanzy. Your message has been saved securely for review.
                   </p>
                   <button
                     type="button"
@@ -365,7 +365,7 @@ export function InfoPages({ page, theme, onToggleTheme, onNavigate }: InfoPagesP
                 <span>Messages submitted above are validated and rate-limited server-side.</span>
               </div>
               <a
-                href="https://wa.me/9779803800080?text=Namaste%20Study%20Sathi%2C%20I%20have%20a%20question."
+                href="https://wa.me/9779803800080?text=Namaste%20Gyanzy%2C%20I%20have%20a%20question."
                 target="_blank"
                 rel="noopener noreferrer"
                 className="font-semibold text-[#059669] dark:text-[#10B981] hover:underline whitespace-nowrap"
@@ -385,7 +385,7 @@ export function InfoPages({ page, theme, onToggleTheme, onNavigate }: InfoPagesP
             <section className="space-y-2">
               <h2 className="font-display text-lg font-bold text-[#111827] dark:text-white">1. Data We Collect</h2>
               <p>
-                Study Sathi collects only the information needed to run the study workspace: optional account identity via Firebase Authentication (Google or Email/Password), study progress and preferences stored privately under your user ID in Firebase Firestore, Mistake Vault items you save, and manual eSewa payment proof details if you submit a billing upgrade request.
+                Gyanzy collects only the information needed to run the study workspace: optional account identity via Firebase Authentication (Google or Email/Password), study progress and preferences stored privately under your user ID in Firebase Firestore, Mistake Vault items you save, and manual eSewa payment proof details if you submit a billing upgrade request.
               </p>
             </section>
             <section className="space-y-2">
@@ -397,13 +397,13 @@ export function InfoPages({ page, theme, onToggleTheme, onNavigate }: InfoPagesP
             <section className="space-y-2">
               <h2 className="font-display text-lg font-bold text-[#111827] dark:text-white">3. Student &amp; Child Safety</h2>
               <p>
-                User profiles (`users/&#123;uid&#125;`) are private and unreadable by other users. Public leaderboard entries store only a display name, district, grade band, quiz score, and XP—never email addresses, phone numbers, or payment data. Younger students should use Study Sathi with parent or guardian awareness.
+                User profiles (`users/&#123;uid&#125;`) are private and unreadable by other users. Public leaderboard entries store only a display name, district, grade band, quiz score, and XP—never email addresses, phone numbers, or payment data. Younger students should use Gyanzy with parent or guardian awareness.
               </p>
             </section>
             <section className="space-y-2">
               <h2 className="font-display text-lg font-bold text-[#111827] dark:text-white">4. Cookies &amp; Local Storage</h2>
               <p>
-                Study Sathi uses essential browser `localStorage` for theme preference, grade band, privacy notice acknowledgment, and offline local study progress. We do not use advertising cookies.
+                Gyanzy uses essential browser `localStorage` for theme preference, grade band, privacy notice acknowledgment, and offline local study progress. We do not use advertising cookies.
               </p>
             </section>
             <section className="space-y-2">
@@ -424,13 +424,13 @@ export function InfoPages({ page, theme, onToggleTheme, onNavigate }: InfoPagesP
             <section className="space-y-2">
               <h2 className="font-display text-lg font-bold text-[#111827] dark:text-white">1. Educational Use &amp; Accuracy</h2>
               <p>
-                Study Sathi provides AI-assisted study hints, sample quizzes, and rubric feedback aligned with general Nepal school curricula. AI-generated outputs can occasionally contain mistakes; always double-check critical definitions, formulas, and exam rules against your official textbook or teacher.
+                Gyanzy provides AI-assisted study hints, sample quizzes, and rubric feedback aligned with general Nepal school curricula. AI-generated outputs can occasionally contain mistakes; always double-check critical definitions, formulas, and exam rules against your official textbook or teacher.
               </p>
             </section>
             <section className="space-y-2">
               <h2 className="font-display text-lg font-bold text-[#111827] dark:text-white">2. Academic Integrity</h2>
               <p>
-                You agree to use Study Sathi for genuine learning and revision, not to cheat on live exams or submit abusive, unlawful, or copyrighted third-party material you do not have rights to share.
+                You agree to use Gyanzy for genuine learning and revision, not to cheat on live exams or submit abusive, unlawful, or copyrighted third-party material you do not have rights to share.
               </p>
             </section>
             <section className="space-y-2">
@@ -485,7 +485,7 @@ export function InfoPages({ page, theme, onToggleTheme, onNavigate }: InfoPagesP
         <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="inline-flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-[#059669]" />
-            <span>Study Sathi · Honest, hint-first education platform</span>
+            <span>Gyanzy · Honest, hint-first education platform</span>
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <button type="button" onClick={() => onNavigate('/pricing')} className="hover:underline cursor-pointer">Pricing</button>
@@ -496,7 +496,7 @@ export function InfoPages({ page, theme, onToggleTheme, onNavigate }: InfoPagesP
             <button type="button" onClick={() => onNavigate('/privacy')} className="hover:underline cursor-pointer">Privacy</button>
             <button type="button" onClick={() => onNavigate('/terms')} className="hover:underline cursor-pointer">Terms</button>
             <a
-              href="https://wa.me/9779803800080?text=Namaste%20Study%20Sathi%2C%20I%20have%20a%20question."
+              href="https://wa.me/9779803800080?text=Namaste%20Gyanzy%2C%20I%20have%20a%20question."
               target="_blank"
               rel="noopener noreferrer"
               className="font-semibold text-[#059669] dark:text-[#10B981] hover:underline whitespace-nowrap"

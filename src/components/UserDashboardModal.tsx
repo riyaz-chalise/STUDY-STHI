@@ -103,7 +103,7 @@ export function UserDashboardModal({
   }, [open, onClose]);
 
   const activeName =
-    user?.displayName || user?.email?.split('@')[0] || 'Study Sathi Learner';
+    user?.displayName || user?.email?.split('@')[0] || 'Gyanzy Learner';
   const initials = activeName
     .split(/\s+/)
     .map((p) => p[0])
@@ -181,11 +181,11 @@ export function UserDashboardModal({
                   ) : (
                     <div
                       className="w-14 h-14 rounded-2xl bg-[#F4F3EE] overflow-hidden border-2 border-[#FBBF24]/50 shrink-0 shadow-sm"
-                      aria-label={initials || 'Study Sathi'}
+                      aria-label={initials || 'Gyanzy'}
                     >
                       <img
                         src="/assets/aistudio/image_5b3e3bce_9112a767.jpg"
-                        alt="Study Sathi logo"
+                        alt="Gyanzy logo"
                         className="w-full h-full object-contain bg-white p-1"
                       />
                     </div>
@@ -721,7 +721,7 @@ export function UserDashboardModal({
                         </div>
                         <p className="text-[11px] text-[#6B7280] dark:text-slate-400">
                           {isPro
-                            ? 'Expanded allowances unlocked across Study Sathi learning tools.'
+                            ? 'Expanded allowances unlocked across Gyanzy learning tools.'
                             : 'No credit card required. Upgrade anytime from NPR 299/mo via eSewa QR.'}
                         </p>
                       </div>

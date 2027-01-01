@@ -84,7 +84,7 @@ export function CertificateVerifyPage({ initialCertId = '', onNavigate }: Certif
             Certificate Verification
           </h1>
           <p className="text-sm text-[#4B5563] dark:text-slate-300 max-w-lg mx-auto">
-            Enter a Study Sathi certificate ID (for example <span className="font-mono">SS-2027-XXXXXXXX</span>) to confirm whether it is valid, issued by an authorized coordinator, or revoked.
+            Enter a Gyanzy certificate ID (for example <span className="font-mono">SS-2027-XXXXXXXX</span>) to confirm whether it is valid, issued by an authorized coordinator, or revoked.
           </p>
         </div>
 
@@ -136,14 +136,14 @@ export function CertificateVerifyPage({ initialCertId = '', onNavigate }: Certif
               <div className="space-y-1">
                 <h2 className="font-display text-xl font-bold">
                   {result.status === 'valid'
-                    ? 'Verified Study Sathi Certificate'
+                    ? 'Verified Gyanzy Certificate'
                     : result.status === 'revoked'
                       ? 'Certificate Revoked'
                       : 'Certificate Not Found'}
                 </h2>
                 <p className="text-xs text-[#4B5563] dark:text-slate-300">
                   {result.status === 'valid'
-                    ? 'This certificate ID matches a verified record issued by Study Sathi.'
+                    ? 'This certificate ID matches a verified record issued by Gyanzy.'
                     : result.status === 'revoked'
                       ? `This certificate was revoked${result.revokedReason ? `: ${result.revokedReason}` : '.'}`
                       : result.error || 'Please double-check the certificate ID and try again.'}

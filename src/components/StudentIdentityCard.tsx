@@ -120,13 +120,13 @@ export function StudentIdentityCard({
     {
       id: 'event-participant',
       label: 'Event Participant',
-      desc: 'Registered for an approved Study Sathi event.',
+      desc: 'Registered for an approved Gyanzy event.',
       earned: activity.eventsRegistered >= 1,
     },
     {
       id: 'certificate-holder',
       label: 'Verified Certificate',
-      desc: 'Earned a verified digital certificate from Study Sathi.',
+      desc: 'Earned a verified digital certificate from Gyanzy.',
       earned: activity.certificatesEarned >= 1,
     },
   ];
@@ -226,7 +226,7 @@ export function StudentIdentityCard({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             {[
               { id: 'private' as const, label: 'Private', desc: 'Only you see your profile', icon: Lock },
-              { id: 'community' as const, label: 'Community Only', desc: 'Visible inside Study Sathi', icon: Users },
+              { id: 'community' as const, label: 'Community Only', desc: 'Visible inside Gyanzy', icon: Users },
               { id: 'public' as const, label: 'Public Display Name', desc: 'Name & earned milestones only', icon: Globe },
             ].map((opt) => (
               <button

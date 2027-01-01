@@ -149,7 +149,7 @@ export function AuthGate({
                 ? 'Create your account'
                 : mode === 'reset'
                   ? 'Reset password'
-                  : 'Sign in to Study Sathi'}
+                  : 'Sign in to Gyanzy'}
             </h1>
             <p className="text-sm text-[#6B7280] dark:text-slate-400">
               {mode === 'signup'

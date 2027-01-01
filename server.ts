@@ -609,7 +609,7 @@ app.post('/api/study/ask', async (req, res) => {
           ? 'Write explanations in crisp, simple English suitable for Nepali school students.'
           : 'Write each explanation clearly in simple English first, followed by a brief helpful Nepali (Devanagari) summary line so both English- and Nepali-medium students understand easily.';
 
-    const systemInstruction = `You are Study Sathi, a warm, encouraging Nepal CDC and NEB curriculum tutor for students in Classes 1 to 12.
+    const systemInstruction = `You are Gyanzy, a warm, encouraging Nepal CDC and NEB curriculum tutor for students in Classes 1 to 12.
 CRITICAL PEDAGOGICAL RULE: Hint-First, NOT Cheating! Never just dump a raw final answer to copy. Always guide the student with progressive hints, core formula/concept explanation, clear guided steps, and one quick reflection question to confirm understanding.
 Curriculum level: Grade Band ${gradeBand} (Nepal CDC / BLE / SEE / NEB).
 Subject: ${subject}.
@@ -734,7 +734,7 @@ app.post('/api/chat/stream', async (req, res) => {
   const cleanSubject = String(subject || 'General').slice(0, 60);
   const cleanGrade = String(gradeBand || '9-10').slice(0, 20);
 
-  const systemInstruction = `You are Study Sathi AI Tutor, a calm, world-class, encouraging learning companion for students globally (with optional support for Nepal CDC, BLE, SEE, and NEB curricula).
+  const systemInstruction = `You are Gyanzy AI Tutor, a calm, world-class, encouraging learning companion for students globally (with optional support for Nepal CDC, BLE, SEE, and NEB curricula).
 Current Subject: ${cleanSubject}
 Level / Grade Band: ${cleanGrade}
 Language: ${langRule}
@@ -1324,13 +1324,13 @@ function saveScreenshotSafely(id: string, dataUrl?: string): { filename: string;
 async function sendEmailPaymentAlert(submission: PaymentSubmission) {
   const recipient = process.env.ALERT_EMAIL?.trim() || '';
   const resendKey = process.env.RESEND_API_KEY?.trim();
-  const fromEmail = process.env.EMAIL_FROM?.trim() || 'Study Sathi <onboarding@resend.dev>';
+  const fromEmail = process.env.EMAIL_FROM?.trim() || 'Gyanzy <onboarding@resend.dev>';
 
   if (!resendKey || !recipient) return;
 
-  const subject = `New Study Sathi eSewa Payment: Rs ${submission.amount_npr.toLocaleString()} (${submission.transaction_code})`;
+  const subject = `New Gyanzy eSewa Payment: Rs ${submission.amount_npr.toLocaleString()} (${submission.transaction_code})`;
   const textBody = [
-    'Namaste! A new manual eSewa QR payment was submitted on Study Sathi.',
+    'Namaste! A new manual eSewa QR payment was submitted on Gyanzy.',
     '',
     `Plan: ${submission.plan_name}`,
     `Amount: Rs ${submission.amount_npr.toLocaleString()}`,
@@ -1339,7 +1339,7 @@ async function sendEmailPaymentAlert(submission: PaymentSubmission) {
     `Screenshot: ${submission.screenshot_file ? 'Attached in Admin Panel' : 'Not provided'}`,
     `Submitted At: ${submission.created_at}`,
     '',
-    'Open Study Sathi -> Admin Panel to verify the receipt and unlock Pro.',
+    'Open Gyanzy -> Admin Panel to verify the receipt and unlock Pro.',
   ].join('\n');
 
   try {
@@ -1703,7 +1703,7 @@ app.post('/api/admin/payments/:id/approve', requireAdminAuth, (req, res) => {
       title: `Your ${sub.plan_name} plan is active`,
       bodyLines: [
         `We have verified your payment (NPR ${sub.amount_npr}, Ref: ${sub.transaction_code}).`,
-        'Your expanded daily Study Sathi allowances are now active.',
+        'Your expanded daily Gyanzy allowances are now active.',
       ],
       adminSummaryLines: [`Verified payment from ${sub.user_email} for ${sub.plan_name} (NPR ${sub.amount_npr}).`],
       metaRows: [
@@ -1749,7 +1749,7 @@ app.post('/api/admin/payments/:id/reject', requireAdminAuth, (req, res) => {
     title: 'We could not verify your recent payment',
     bodyLines: [
       `Your submitted payment reference (${sub.transaction_code}) could not be verified.`,
-      sub.review_note || 'Please double-check your receipt and contact Study Sathi support if needed.',
+      sub.review_note || 'Please double-check your receipt and contact Gyanzy support if needed.',
     ],
     metaRows: [
       { label: 'Plan', value: sub.plan_name },
@@ -2019,7 +2019,7 @@ app.post('/api/contact', (req, res) => {
   }
 });
 
-// Register Study Sathi Community, 2027 Events, Digital Certificates, Announcements & Moderation routes
+// Register Gyanzy Community, 2027 Events, Digital Certificates, Announcements & Moderation routes
 registerCommunityRoutes(app, requireAdminAuth);
 // Register centralized Resend Email Automation, In-App Notifications & Preferences routes
 registerNotificationRoutes(app, requireAdminAuth);
@@ -2114,7 +2114,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Study Sathi server listening on http://localhost:${PORT}`);
+    console.log(`Gyanzy server listening on http://localhost:${PORT}`);
   });
 }
 

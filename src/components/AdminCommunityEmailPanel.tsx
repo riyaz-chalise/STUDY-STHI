@@ -35,7 +35,7 @@ export function AdminCommunityEmailPanel({ token }: AdminCommunityEmailPanelProp
 
   const [newEventTitle, setNewEventTitle] = useState('');
   const [newEventDesc, setNewEventDesc] = useState('');
-  const [newEventOrg, setNewEventOrg] = useState('Study Sathi Team');
+  const [newEventOrg, setNewEventOrg] = useState('Gyanzy Team');
   const [newEventStatus, setNewEventStatus] = useState('draft');
   const [newEventStart, setNewEventStart] = useState('');
   const [newEventEnd, setNewEventEnd] = useState('');
