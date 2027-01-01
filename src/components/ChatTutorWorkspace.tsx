@@ -295,6 +295,11 @@ export function ChatTutorWorkspace({
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+    let timedOut = false;
+    const timeoutId = globalThis.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 35_000);
     setStreaming(true);
     setLimitNotice(null);
 
@@ -315,6 +320,7 @@ export function ChatTutorWorkspace({
           imageDataUrl,
         }),
       });
+      globalThis.clearTimeout(timeoutId);
 
       if (resp.status === 429) {
         const errData = await resp.json().catch(() => ({}));
@@ -337,7 +343,17 @@ export function ChatTutorWorkspace({
 
       if (!resp.ok || !resp.body) {
         const errData = await resp.json().catch(() => ({}));
-        throw new Error(errData.error || `Request failed (${resp.status})`);
+        const fallback =
+          resp.status === 405
+            ? 'AI Tutor API endpoint is not accepting POST requests on this deployment yet. Ensure the latest Cloudflare Pages Functions are deployed.'
+            : resp.status === 404
+              ? 'AI Tutor API endpoint was not found on this server.'
+              : resp.status === 503
+                ? 'AI Tutor service is temporarily unconfigured or unavailable. Please try again shortly.'
+                : timedOut
+                  ? 'The AI Tutor took too long to respond. Please try again.'
+                  : `Request failed (${resp.status}). Please retry.`;
+        throw new Error(errData.error || fallback);
       }
 
       const reader = resp.body.getReader();
@@ -387,10 +403,14 @@ export function ChatTutorWorkspace({
         onEarnXp?.(15, reqMeta.subject);
       }
     } catch (err) {
-      if ((err as Error)?.name === 'AbortError') {
+      if ((err as Error)?.name === 'AbortError' && !timedOut) {
         return;
       }
-      const message = err instanceof Error ? err.message : 'Network error reaching the AI Tutor.';
+      const message = timedOut
+        ? 'The AI Tutor took too long to respond. Please check your connection and retry.'
+        : err instanceof Error
+          ? err.message
+          : 'Network error reaching the AI Tutor.';
       setConversations((prev) =>
         prev.map((c) =>
           c.id === convId
@@ -406,6 +426,7 @@ export function ChatTutorWorkspace({
         ),
       );
     } finally {
+      globalThis.clearTimeout(timeoutId);
       setStreaming(false);
     }
   };

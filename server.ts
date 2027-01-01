@@ -3,9 +3,16 @@ import dotenv from 'dotenv';
 import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
-import { GoogleGenAI } from '@google/genai';
 import { registerCommunityRoutes } from './communityRoutes';
 import { dispatchNotificationEvent, registerNotificationRoutes } from './notificationService';
+import { registerCoreRoutes } from './server/coreRoutes';
+import {
+  discoverGeminiKeys,
+  formatAiError,
+  generateStructuredJson,
+  runWithGeminiFailover,
+  streamTutorReply,
+} from './server/aiRouter';
 
 dotenv.config();
 
@@ -21,6 +28,12 @@ app.use((req, res, next) => {
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
   if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  if (req.path.startsWith('/api/') && req.method === 'OPTIONS') {
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-study-email, x-student-uid');
+    res.status(204).end();
+    return;
   }
   next();
 });
@@ -52,67 +65,25 @@ function isRateLimited(bucketKey: string, maxRequests: number, windowMs: number)
 }
 
 function getGeminiApiKeyPool(): string[] {
-  const pool = [
-    process.env.GEMINI_API_KEY,
-    process.env.API_KEY,
-    process.env.GEMINI_API_KEY1,
-    process.env.GEMINI_API_KEY2,
-    process.env.GEMINI_API_KEY3,
-    process.env.GEMINI_API_KEY_2,
-    process.env.GEMINI_API_KEY_3,
-    ...(process.env.GEMINI_API_KEYS || '').split(','),
-  ]
-    .map((k) => (k || '').trim())
-    .filter(Boolean);
-  return Array.from(new Set(pool));
+  return discoverGeminiKeys();
 }
 
 function getGeminiApiKey(): string {
   return getGeminiApiKeyPool()[0] || '';
 }
 
-function getAiClient(): GoogleGenAI | null {
-  const apiKey = getGeminiApiKey();
-  if (!apiKey) return null;
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-  });
-}
-
-function getAudioAiClient(): GoogleGenAI | null {
-  const apiKey = getGeminiApiKey();
-  if (!apiKey) return null;
-  return new GoogleGenAI({
-    apiKey,
-    apiVersion: 'v1beta',
-    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-  });
-}
-
-function requireAiClient(res: express.Response): GoogleGenAI | null {
-  const ai = getAiClient();
-  if (!ai) {
+function requireAiConfigured(res: express.Response): boolean {
+  if (getGeminiApiKeyPool().length === 0) {
     res.status(503).json({
       error: 'AI features are waiting for GEMINI_API_KEY. Add it in Settings > Secrets and restart the server.',
     });
-    return null;
+    return false;
   }
-  return ai;
+  return true;
 }
 
 function formatError(err: unknown): { status: number; message: string } {
-  const msg = err instanceof Error ? err.message : String(err);
-  if (msg.includes('GEMINI_API_KEY is missing')) {
-    return { status: 503, message: 'AI tutor is not configured yet. Add GEMINI_API_KEY in Settings > Secrets.' };
-  }
-  if (msg.includes('API_KEY_INVALID') || msg.includes('PERMISSION_DENIED') || msg.includes('403')) {
-    return { status: 403, message: 'Please check your GEMINI_API_KEY in Settings > Secrets.' };
-  }
-  if (msg.includes('RESOURCE_EXHAUSTED') || msg.includes('429')) {
-    return { status: 429, message: 'AI tutor quota reached for now. Please try again shortly.' };
-  }
-  return { status: 500, message: 'Could not reach the AI study engine right now. Please try again.' };
+  return formatAiError(err);
 }
 
 function getRequestBaseUrl(req: express.Request): string {
@@ -599,8 +570,7 @@ app.post('/api/study/ask', async (req, res) => {
       return;
     }
 
-    const ai = requireAiClient(res);
-    if (!ai) return;
+    if (!requireAiConfigured(res)) return;
     if (!consumeFeatureQuota(req, res, 'aiMessages')) return;
     const langGuide =
       language === 'ne'
@@ -620,61 +590,44 @@ Keep everything concise, friendly, age-appropriate, and directly tied to Nepal b
       ? `Help a Class ${gradeBand} student solve this ${subject} problem using a hint-first approach:\n"${cleanQuestion}"`
       : `Read the attached photo of a Class ${gradeBand} ${subject} textbook question and guide the student step-by-step using a hint-first approach without giving away the answer immediately.`;
 
-    const input = parsedImage
-      ? [
-          { type: 'image' as const, mime_type: parsedImage.mime_type, data: parsedImage.data },
-          { type: 'text' as const, text: promptText },
-        ]
-      : promptText;
-
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      input,
-      system_instruction: systemInstruction,
-      store: false,
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: {
-          type: 'object',
-          properties: {
-            topicTitle: { type: 'string', description: 'Short chapter/concept name from CDC/NEB syllabus' },
-            difficulty: { type: 'string', description: 'Easy, Medium, or Board-Exam Level' },
-            firstHint: { type: 'string', description: 'Gentle starting clue without revealing the final answer' },
-            conceptKey: { type: 'string', description: 'The key formula, rule, or concept needed' },
-            guidedSteps: {
-              type: 'array',
-              items: { type: 'string' },
-              description: '3 to 4 crisp progressive solving steps guiding the student',
-            },
-            finalCheckAnswer: { type: 'string', description: 'The final verified answer revealed only when the student clicks to reveal' },
-            nepaliSummary: { type: 'string', description: 'One friendly short recap in simple Nepali (Devanagari)' },
-            selfCheckQuestion: { type: 'string', description: 'One quick follow-up question to check if the student truly understood' },
-            examTip: { type: 'string', description: 'Short BLE/SEE/NEB marking scheme tip (e.g. step marks)' },
+    const { data } = await generateStructuredJson<Record<string, unknown>>({
+      label: 'study/ask',
+      systemInstruction,
+      prompt: promptText,
+      imagePart: parsedImage,
+      schema: {
+        type: 'object',
+        properties: {
+          topicTitle: { type: 'string', description: 'Short chapter/concept name from CDC/NEB syllabus' },
+          difficulty: { type: 'string', description: 'Easy, Medium, or Board-Exam Level' },
+          firstHint: { type: 'string', description: 'Gentle starting clue without revealing the final answer' },
+          conceptKey: { type: 'string', description: 'The key formula, rule, or concept needed' },
+          guidedSteps: {
+            type: 'array',
+            items: { type: 'string' },
+            description: '3 to 4 crisp progressive solving steps guiding the student',
           },
-          required: [
-            'topicTitle',
-            'difficulty',
-            'firstHint',
-            'conceptKey',
-            'guidedSteps',
-            'finalCheckAnswer',
-            'nepaliSummary',
-            'selfCheckQuestion',
-            'examTip',
-          ],
+          finalCheckAnswer: { type: 'string', description: 'The final verified answer revealed only when the student clicks to reveal' },
+          nepaliSummary: { type: 'string', description: 'One friendly short recap in simple Nepali (Devanagari)' },
+          selfCheckQuestion: { type: 'string', description: 'One quick follow-up question to check if the student truly understood' },
+          examTip: { type: 'string', description: 'Short BLE/SEE/NEB marking scheme tip (e.g. step marks)' },
         },
+        required: [
+          'topicTitle',
+          'difficulty',
+          'firstHint',
+          'conceptKey',
+          'guidedSteps',
+          'finalCheckAnswer',
+          'nepaliSummary',
+          'selfCheckQuestion',
+          'examTip',
+        ],
       },
     });
-
-    const raw = interaction.output_text?.trim();
-    if (!raw) {
-      res.status(502).json({ error: 'Empty response received from the AI tutor.' });
-      return;
-    }
-    res.json(JSON.parse(raw));
+    res.json(data);
   } catch (err) {
-    console.error('Error in /api/study/ask:', err);
+    console.error('Error in /api/study/ask:', err instanceof Error ? err.message : 'unknown');
     const { status, message } = formatError(err);
     res.status(status).json({ error: message });
   }
@@ -682,8 +635,7 @@ Keep everything concise, friendly, age-appropriate, and directly tied to Nepal b
 
 // 1b. ChatGPT-style Streaming Multi-Turn AI Tutor (SSE)
 app.post('/api/chat/stream', async (req, res) => {
-  const ai = requireAiClient(res);
-  if (!ai) return;
+  if (!requireAiConfigured(res)) return;
 
   const {
     messages = [],
@@ -747,62 +699,39 @@ FORMATTING RULES:
 - Never invent citations, fake exam statistics, or pretend to see unreadable image content.
 - Keep answers readable, structured, and focused on genuine understanding.`;
 
-  const transcript = safeHistory
-    .slice(0, -1)
-    .map((m) => `${m.role === 'user' ? 'Student' : 'Tutor'}: ${m.content}`)
-    .join('\n\n');
-  const latestUserText = safeHistory[safeHistory.length - 1]?.content || 'Please help me analyze this attached image step by step.';
-
-  const combinedPrompt = transcript
-    ? `Conversation history:\n${transcript}\n\nLatest student message:\n${latestUserText}`
-    : latestUserText;
-
-  const input = parsedImage
-    ? [
-        { type: 'image' as const, mime_type: parsedImage.mime_type, data: parsedImage.data },
-        { type: 'text' as const, text: combinedPrompt },
-      ]
-    : combinedPrompt;
-
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
   res.setHeader('Connection', 'keep-alive');
   res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders?.();
 
-  let clientClosed = false;
+  const abortController = new AbortController();
   res.on('close', () => {
     if (!res.writableEnded) {
-      clientClosed = true;
+      abortController.abort();
     }
   });
 
   const writeSse = (payload: Record<string, unknown>) => {
-    if (!clientClosed && !res.writableEnded) {
+    if (!abortController.signal.aborted && !res.writableEnded) {
       res.write(`data: ${JSON.stringify(payload)}\n\n`);
     }
   };
 
   try {
-    const stream = await ai.interactions.create({
-      model: 'gemini-helium',
-      input,
-      system_instruction: systemInstruction,
-      generation_config: { thinking_level: 'low' },
-      stream: true,
-      store: false,
+    await streamTutorReply({
+      label: 'chat/stream',
+      systemInstruction,
+      messages: safeHistory,
+      imagePart: parsedImage,
+      callbacks: {
+        signal: abortController.signal,
+        onDelta: (text) => writeSse({ type: 'delta', text }),
+      },
     });
-
-    for await (const event of stream) {
-      if (clientClosed) break;
-      if (event.event_type === 'step.delta' && event.delta?.type === 'text' && event.delta.text) {
-        writeSse({ type: 'delta', text: event.delta.text });
-      }
-    }
-
     writeSse({ type: 'done' });
   } catch (err) {
-    console.error('Error in /api/chat/stream:', err);
+    console.error('Error in /api/chat/stream:', err instanceof Error ? err.message : 'unknown');
     const { message } = formatError(err);
     writeSse({ type: 'error', error: message });
   } finally {
@@ -831,8 +760,7 @@ app.post('/api/study/grade-answer', async (req, res) => {
       return;
     }
 
-    const ai = requireAiClient(res);
-    if (!ai) return;
+    if (!requireAiConfigured(res)) return;
     if (!consumeFeatureQuota(req, res, 'answerChecks')) return;
     const numericMax = Math.max(1, Math.min(20, Number(maxMarks) || 4));
 
@@ -845,69 +773,52 @@ Question: ${questionPrompt || 'Infer the question from the attached handwritten 
 ${cleanAnswer ? `Student written answer:\n${cleanAnswer}` : 'Evaluate the handwritten answer shown in the attached photo.'}
 Provide a realistic rubric breakdown summing cleanly to awardedMarks (between 0 and ${numericMax}).`;
 
-    const input = parsedImage
-      ? [
-          { type: 'image' as const, mime_type: parsedImage.mime_type, data: parsedImage.data },
-          { type: 'text' as const, text: promptText },
-        ]
-      : promptText;
-
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      input,
-      system_instruction: systemInstruction,
-      store: false,
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: {
-          type: 'object',
-          properties: {
-            detectedQuestion: { type: 'string' },
-            awardedMarks: { type: 'number' },
-            maxMarks: { type: 'number' },
-            verdict: { type: 'string', description: 'Short status like Strong Pass, Needs Step Work, or Full Marks' },
-            rubric: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  criterion: { type: 'string' },
-                  earned: { type: 'number' },
-                  outOf: { type: 'number' },
-                  note: { type: 'string' },
-                },
-                required: ['criterion', 'earned', 'outOf', 'note'],
+    const { data } = await generateStructuredJson<Record<string, unknown>>({
+      label: 'study/grade-answer',
+      systemInstruction,
+      prompt: promptText,
+      imagePart: parsedImage,
+      schema: {
+        type: 'object',
+        properties: {
+          detectedQuestion: { type: 'string' },
+          awardedMarks: { type: 'number' },
+          maxMarks: { type: 'number' },
+          verdict: { type: 'string', description: 'Short status like Strong Pass, Needs Step Work, or Full Marks' },
+          rubric: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                criterion: { type: 'string' },
+                earned: { type: 'number' },
+                outOf: { type: 'number' },
+                note: { type: 'string' },
               },
+              required: ['criterion', 'earned', 'outOf', 'note'],
             },
-            strengths: { type: 'array', items: { type: 'string' } },
-            improvements: { type: 'array', items: { type: 'string' } },
-            boardModelTip: { type: 'string' },
-            parentSummary: { type: 'string', description: 'One concise plain-language sentence suitable for a Friday WhatsApp parent report' },
           },
-          required: [
-            'detectedQuestion',
-            'awardedMarks',
-            'maxMarks',
-            'verdict',
-            'rubric',
-            'strengths',
-            'improvements',
-            'boardModelTip',
-            'parentSummary',
-          ],
+          strengths: { type: 'array', items: { type: 'string' } },
+          improvements: { type: 'array', items: { type: 'string' } },
+          boardModelTip: { type: 'string' },
+          parentSummary: { type: 'string', description: 'One concise plain-language sentence suitable for a Friday WhatsApp parent report' },
         },
+        required: [
+          'detectedQuestion',
+          'awardedMarks',
+          'maxMarks',
+          'verdict',
+          'rubric',
+          'strengths',
+          'improvements',
+          'boardModelTip',
+          'parentSummary',
+        ],
       },
     });
-
-    const raw = interaction.output_text?.trim();
-    if (!raw) {
-      res.status(502).json({ error: 'Empty response received from the answer checker.' });
-      return;
-    }
-    res.json(JSON.parse(raw));
+    res.json(data);
   } catch (err) {
-    console.error('Error in /api/study/grade-answer:', err);
+    console.error('Error in /api/study/grade-answer:', err instanceof Error ? err.message : 'unknown');
     const { status, message } = formatError(err);
     res.status(status).json({ error: message });
   }
@@ -917,50 +828,38 @@ Provide a realistic rubric breakdown summing cleanly to awardedMarks (between 0 
 app.post('/api/study/generate-quiz', async (req, res) => {
   try {
     const { gradeBand = '9-10', subject = 'Science', topic = 'Force and Motion' } = req.body ?? {};
-    const ai = requireAiClient(res);
-    if (!ai) return;
+    if (!requireAiConfigured(res)) return;
     if (!consumeFeatureQuota(req, res, 'quizGenerations')) return;
 
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      input: `Create 4 crisp multiple-choice practice questions aligned with Nepal CDC/NEB curriculum for Class ${gradeBand}, Subject: ${subject}, Topic: ${topic}. Each question must have 4 short options, the zero-based correctIndex, a simple explanation mentioning why, and a brief tag indicating chapter relevance.`,
-      system_instruction: 'You are a Nepal CDC/NEB curriculum exam setter creating accurate, engaging, clear multiple-choice practice questions with zero ambiguity.',
-      store: false,
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: {
-          type: 'object',
-          properties: {
-            title: { type: 'string' },
-            questions: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  question: { type: 'string' },
-                  options: { type: 'array', items: { type: 'string' } },
-                  correctIndex: { type: 'integer' },
-                  explanation: { type: 'string' },
-                  sureShotTag: { type: 'string' },
-                },
-                required: ['question', 'options', 'correctIndex', 'explanation', 'sureShotTag'],
+    const { data } = await generateStructuredJson<Record<string, unknown>>({
+      label: 'study/generate-quiz',
+      systemInstruction: 'You are a Nepal CDC/NEB curriculum exam setter creating accurate, engaging, clear multiple-choice practice questions with zero ambiguity.',
+      prompt: `Create 4 crisp multiple-choice practice questions aligned with Nepal CDC/NEB curriculum for Class ${gradeBand}, Subject: ${subject}, Topic: ${topic}. Each question must have 4 short options, the zero-based correctIndex, a simple explanation mentioning why, and a brief tag indicating chapter relevance.`,
+      schema: {
+        type: 'object',
+        properties: {
+          title: { type: 'string' },
+          questions: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                question: { type: 'string' },
+                options: { type: 'array', items: { type: 'string' } },
+                correctIndex: { type: 'integer' },
+                explanation: { type: 'string' },
+                sureShotTag: { type: 'string' },
               },
+              required: ['question', 'options', 'correctIndex', 'explanation', 'sureShotTag'],
             },
           },
-          required: ['title', 'questions'],
         },
+        required: ['title', 'questions'],
       },
     });
-
-    const raw = interaction.output_text?.trim();
-    if (!raw) {
-      res.status(502).json({ error: 'Empty quiz returned by the AI engine.' });
-      return;
-    }
-    res.json(JSON.parse(raw));
+    res.json(data);
   } catch (err) {
-    console.error('Error in /api/study/generate-quiz:', err);
+    console.error('Error in /api/study/generate-quiz:', err instanceof Error ? err.message : 'unknown');
     const { status, message } = formatError(err);
     res.status(status).json({ error: message });
   }
@@ -976,53 +875,39 @@ app.post('/api/study/podcast', async (req, res) => {
       generateAudio = true,
     } = req.body ?? {};
 
-    const ai = requireAiClient(res);
-    if (!ai) return;
+    if (!requireAiConfigured(res)) return;
     if (!consumeFeatureQuota(req, res, 'podcasts')) return;
-    const scriptInteraction = await ai.interactions.create({
-      model: 'gemini-helium',
-      input: `Create a lively, friendly 2-minute conversational mini-podcast script in natural Nepanglish (mixing simple English terms with Romanized Nepali like "bujiyo?", "dherai sajilo cha", "exam hall ma 1 mark pakka!") for Class ${gradeBand}, Subject: ${subject}, Topic: ${topic}.
-Use exactly two alternating hosts: "Aarav Dai" (energetic older brother) and "Prakriti Didi" (sharp topper sister). Keep it to 4 to 6 short punchy dialogue turns that explain the core idea using a relatable Nepal everyday analogy and end with one board-exam tip.`,
-      system_instruction: 'You produce crisp, warm, accurate Nepal CDC/NEB revision podcasts in natural Nepanglish.',
-      store: false,
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: {
-          type: 'object',
-          properties: {
-            title: { type: 'string' },
-            durationLabel: { type: 'string' },
-            summary: { type: 'string' },
-            lines: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  speaker: { type: 'string' },
-                  text: { type: 'string' },
-                },
-                required: ['speaker', 'text'],
-              },
-            },
-          },
-          required: ['title', 'durationLabel', 'summary', 'lines'],
-        },
-      },
-    });
-
-    const rawScript = scriptInteraction.output_text?.trim();
-    if (!rawScript) {
-      res.status(502).json({ error: 'Could not generate podcast script.' });
-      return;
-    }
-
-    const parsed = JSON.parse(rawScript) as {
+    const { data: parsed } = await generateStructuredJson<{
       title: string;
       durationLabel: string;
       summary: string;
       lines: { speaker: string; text: string }[];
-    };
+    }>({
+      label: 'study/podcast-script',
+      systemInstruction: 'You produce crisp, warm, accurate Nepal CDC/NEB revision podcasts in natural Nepanglish.',
+      prompt: `Create a lively, friendly 2-minute conversational mini-podcast script in natural Nepanglish (mixing simple English terms with Romanized Nepali like "bujiyo?", "dherai sajilo cha", "exam hall ma 1 mark pakka!") for Class ${gradeBand}, Subject: ${subject}, Topic: ${topic}.
+Use exactly two alternating hosts: "Aarav Dai" (energetic older brother) and "Prakriti Didi" (sharp topper sister). Keep it to 4 to 6 short punchy dialogue turns that explain the core idea using a relatable Nepal everyday analogy and end with one board-exam tip.`,
+      schema: {
+        type: 'object',
+        properties: {
+          title: { type: 'string' },
+          durationLabel: { type: 'string' },
+          summary: { type: 'string' },
+          lines: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                speaker: { type: 'string' },
+                text: { type: 'string' },
+              },
+              required: ['speaker', 'text'],
+            },
+          },
+        },
+        required: ['title', 'durationLabel', 'summary', 'lines'],
+      },
+    });
 
     const normalizedLines = parsed.lines.slice(0, 6).map((l, idx) => ({
       speaker: (l.speaker.toLowerCase().includes('prakriti')
@@ -1036,43 +921,49 @@ Use exactly two alternating hosts: "Aarav Dai" (energetic older brother) and "Pr
     }));
 
     let audioDataUrl: string | undefined;
-    const audioAi = getAudioAiClient();
-    if (generateAudio && audioAi) {
+    if (generateAudio) {
       try {
-        const ttsInteraction = await audioAi.interactions.create({
-          model: 'gemini-3.8-flash-tts',
-          input: normalizedLines.map((line) => ({
-            type: 'text' as const,
-            text: `${line.speaker}: ${line.text}`,
-            annotations: [
+        const { result: ttsInteraction } = await runWithGeminiFailover(
+          (audioAi) =>
+            audioAi.interactions.create(
               {
-                type: 'speech_metadata' as const,
-                speaker: line.speaker,
-                style:
-                  line.speaker === 'Aarav Dai'
-                    ? 'Warm, energetic young Nepali brother explaining clearly like a podcast host'
-                    : 'Smart, encouraging Nepali older sister co-hosting brightly',
+                model: 'gemini-3.8-flash-tts',
+                input: normalizedLines.map((line) => ({
+                  type: 'text' as const,
+                  text: `${line.speaker}: ${line.text}`,
+                  annotations: [
+                    {
+                      type: 'speech_metadata' as const,
+                      speaker: line.speaker,
+                      style:
+                        line.speaker === 'Aarav Dai'
+                          ? 'Warm, energetic young Nepali brother explaining clearly like a podcast host'
+                          : 'Smart, encouraging Nepali older sister co-hosting brightly',
+                    },
+                  ],
+                })),
+                response_format: { type: 'audio' },
+                generation_config: {
+                  speech_config: {
+                    speakers: [
+                      { speaker: 'Aarav Dai', voice: 'Puck' },
+                      { speaker: 'Prakriti Didi', voice: 'Kore' },
+                    ],
+                  },
+                },
+                store: false,
               },
-            ],
-          })),
-          response_format: { type: 'audio' },
-          generation_config: {
-            speech_config: {
-              speakers: [
-                { speaker: 'Aarav Dai', voice: 'Puck' },
-                { speaker: 'Prakriti Didi', voice: 'Kore' },
-              ],
-            },
-          },
-          store: false,
-        });
+              { maxRetries: 0 },
+            ),
+          { apiVersion: 'v1beta', models: ['gemini-3.8-flash-tts'], label: 'study/podcast-tts', timeoutMs: 35_000 },
+        );
 
         const audioOut = ttsInteraction.output_audio;
         if (audioOut?.data) {
           audioDataUrl = `data:audio/wav;base64,${audioOut.data}`;
         }
       } catch (ttsErr) {
-        console.warn('TTS synthesis fallback (returning script cleanly):', ttsErr);
+        console.warn('TTS synthesis fallback (returning script cleanly):', ttsErr instanceof Error ? ttsErr.message : 'unknown');
       }
     }
 
@@ -1086,7 +977,7 @@ Use exactly two alternating hosts: "Aarav Dai" (energetic older brother) and "Pr
       audioDataUrl,
     });
   } catch (err) {
-    console.error('Error in /api/study/podcast:', err);
+    console.error('Error in /api/study/podcast:', err instanceof Error ? err.message : 'unknown');
     const { status, message } = formatError(err);
     res.status(status).json({ error: message });
   }
@@ -1102,49 +993,37 @@ app.post('/api/study/exam-plan', async (req, res) => {
       dailyMinutes = 90,
     } = req.body ?? {};
 
-    const ai = requireAiClient(res);
-    if (!ai) return;
+    if (!requireAiConfigured(res)) return;
     if (!consumeFeatureQuota(req, res, 'examPlans')) return;
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      input: `Create a realistic 4-week (30-day) exam revision roadmap for a Nepal Class ${gradeBand} student preparing for ${examName}. Weak focus area: ${weakArea}. Available daily study time: ${dailyMinutes} minutes/day. Give concise, high-impact weekly tasks tied to CDC/NEB textbooks, handwritten practice, and Sunday mock sprints.`,
-      system_instruction: 'You are a calm, practical Nepal board exam coach creating achievable 30-day study plans that reassure both students and parents.',
-      store: false,
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: {
-          type: 'object',
-          properties: {
-            examName: { type: 'string' },
-            summary: { type: 'string' },
-            weeks: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  week: { type: 'string' },
-                  focus: { type: 'string' },
-                  dailyTargetMins: { type: 'integer' },
-                  tasks: { type: 'array', items: { type: 'string' } },
-                },
-                required: ['week', 'focus', 'dailyTargetMins', 'tasks'],
+    const { data } = await generateStructuredJson<Record<string, unknown>>({
+      label: 'study/exam-plan',
+      systemInstruction: 'You are a calm, practical Nepal board exam coach creating achievable 30-day study plans that reassure both students and parents.',
+      prompt: `Create a realistic 4-week (30-day) exam revision roadmap for a Nepal Class ${gradeBand} student preparing for ${examName}. Weak focus area: ${weakArea}. Available daily study time: ${dailyMinutes} minutes/day. Give concise, high-impact weekly tasks tied to CDC/NEB textbooks, handwritten practice, and Sunday mock sprints.`,
+      schema: {
+        type: 'object',
+        properties: {
+          examName: { type: 'string' },
+          summary: { type: 'string' },
+          weeks: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                week: { type: 'string' },
+                focus: { type: 'string' },
+                dailyTargetMins: { type: 'integer' },
+                tasks: { type: 'array', items: { type: 'string' } },
               },
+              required: ['week', 'focus', 'dailyTargetMins', 'tasks'],
             },
           },
-          required: ['examName', 'summary', 'weeks'],
         },
+        required: ['examName', 'summary', 'weeks'],
       },
     });
-
-    const raw = interaction.output_text?.trim();
-    if (!raw) {
-      res.status(502).json({ error: 'Could not build the 30-day plan right now.' });
-      return;
-    }
-    res.json(JSON.parse(raw));
+    res.json(data);
   } catch (err) {
-    console.error('Error in /api/study/exam-plan:', err);
+    console.error('Error in /api/study/exam-plan:', err instanceof Error ? err.message : 'unknown');
     const { status, message } = formatError(err);
     res.status(status).json({ error: message });
   }
@@ -2019,6 +1898,56 @@ app.post('/api/contact', (req, res) => {
   }
 });
 
+// Register Gyanzy Core Routes (Auth/Parent-Code, Studio, Tutor Chat, Mock Generate/Evaluate, Spam Reports, Admin Overview/Logs)
+const createIpRateLimiter = (maxRequests: number, windowMs: number, message: string): express.RequestHandler => {
+  return (req, res, next) => {
+    const key = `core:${req.path}:${req.ip || 'unknown'}`;
+    if (isRateLimited(key, maxRequests, windowMs)) {
+      res.status(429).json({ error: message });
+      return;
+    }
+    next();
+  };
+};
+registerCoreRoutes(app, {
+  createIpRateLimiter,
+  requireAdminAuth,
+  readPaymentsStore: () => {
+    const store = readPaymentsStore();
+    const audit = readAuditLog().map((a) => ({
+      id: a.id,
+      action: a.action,
+      target: a.target,
+      note: a.summary,
+      created_at: a.timestamp,
+    }));
+    return {
+      payment_submissions: store.payment_submissions.map((p) => ({
+        id: p.id,
+        user_email: p.user_email,
+        plan_name: p.plan_name,
+        amount_npr: p.amount_npr,
+        status: p.status,
+        created_at: p.created_at,
+      })),
+      users: store.users,
+      audit_logs: audit,
+    };
+  },
+  appendExternalAudit: (action, target, note) => appendAudit('admin', action, target, note),
+  getContactsCount: () => {
+    try {
+      if (!fs.existsSync(CONTACT_FILE)) return { total: 0, open: 0 };
+      const list = JSON.parse(fs.readFileSync(CONTACT_FILE, 'utf8'));
+      if (!Array.isArray(list)) return { total: 0, open: 0 };
+      const open = list.filter((c) => c && c.status !== 'resolved').length;
+      return { total: list.length, open };
+    } catch {
+      return { total: 0, open: 0 };
+    }
+  },
+});
+
 // Register Gyanzy Community, 2027 Events, Digital Certificates, Announcements & Moderation routes
 registerCommunityRoutes(app, requireAdminAuth);
 // Register centralized Resend Email Automation, In-App Notifications & Preferences routes
@@ -2035,6 +1964,10 @@ app.get('/api/health', (_req, res) => {
     adminKeyConfigured: Boolean(process.env.ADMIN_PASSWORD?.trim() || process.env.ADMIN_KEY?.trim()),
     routes: [
       { path: '/api/chat/stream', model: 'gemini-helium', role: 'Streaming AI Tutor (SSE)' },
+      { path: '/api/tutor/chat', model: 'gemini-helium', role: 'Multi-Turn AI Tutor (SSE)' },
+      { path: '/api/studio/generate', model: 'gemini-helium', role: 'AI Learning Studio' },
+      { path: '/api/mock/generate', model: 'gemini-helium', role: 'AI Mock Test Generator' },
+      { path: '/api/mock/evaluate', model: 'gemini-helium', role: 'AI Mock Test Evaluator' },
       { path: '/api/study/ask', model: 'gemini-helium', role: 'Hint-First Homework Helper' },
       { path: '/api/study/grade-answer', model: 'gemini-helium', role: 'Handwritten Answer Sheet Checker' },
       { path: '/api/study/generate-quiz', model: 'gemini-helium', role: 'Custom Chapter Mock Generator' },

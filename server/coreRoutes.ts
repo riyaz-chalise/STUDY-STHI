@@ -728,7 +728,7 @@ Formatting: Use clean Markdown headings, bullet lists, numbered steps, and reada
     const onClose = () => {
       if (!res.writableEnded) abortController.abort();
     };
-    req.on('close', onClose);
+    res.on('close', onClose);
 
     const writeEvent = (event: string, payload: unknown) => {
       if (res.writableEnded || abortController.signal.aborted) return;
@@ -755,7 +755,7 @@ Formatting: Use clean Markdown headings, bullet lists, numbered steps, and reada
       const { message } = formatAiError(err);
       writeEvent('error', { error: message });
     } finally {
-      req.off('close', onClose);
+      res.off('close', onClose);
       if (!res.writableEnded) res.end();
     }
   });

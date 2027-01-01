@@ -59,6 +59,20 @@ let roundRobinCursor = 0;
 let poolTotalRequests = 0;
 let poolTotalFailovers = 0;
 let poolTotalFailures = 0;
+let lastGoodKey: string | null = null;
+let lastGoodModel: string | null = null;
+
+function prioritizeLastGood<T extends { key: string }>(entries: T[], modelName: string): T[] {
+  if (!lastGoodKey || lastGoodModel !== modelName) return entries;
+  const idx = entries.findIndex((e) => e.key === lastGoodKey);
+  if (idx <= 0) return entries;
+  return [entries[idx], ...entries.slice(0, idx), ...entries.slice(idx + 1)];
+}
+
+function getOrderedModels(defaultModels: readonly string[]): readonly string[] {
+  if (!lastGoodModel || !defaultModels.includes(lastGoodModel)) return defaultModels;
+  return [lastGoodModel, ...defaultModels.filter((m) => m !== lastGoodModel)];
+}
 
 function recordProviderStat(
   provider: string,
@@ -125,7 +139,7 @@ function splitKeyList(raw?: string): string[] {
 
 export function discoverGeminiKeys(): string[] {
   const orderedNames = Object.keys(process.env)
-    .filter((name) => /^(?:[A-Z0-9]+_)?(?:GEMINI|GOOGLE|GENAI)(?:_AI)?(?:_?API)?_?KEYS?(?:_?[A-Z0-9]+)*$/i.test(name))
+    .filter((name) => /^(?:[A-Z0-9]+_)?(?:GEMINI|GOOGLE|GENAI)(?:_AI)?(?:_?API)?_?KEYS?(?:_?\d+)?$/i.test(name))
     .sort((a, b) => {
       const rank = (n: string) => {
         const up = n.toUpperCase();
@@ -179,7 +193,7 @@ function getOptionalExternalProvider(): {
       id: 'openrouter',
       apiKey: openRouterKey,
       endpoint: 'https://openrouter.ai/api/v1/chat/completions',
-      model: process.env.OPENROUTER_MODEL?.trim() || 'google/gemini-2.0-flash-001',
+      model: process.env.OPENROUTER_MODEL?.trim() || 'google/gemini-2.5-flash',
     });
   }
 
@@ -196,8 +210,11 @@ function getOptionalExternalProvider(): {
   return adapters;
 }
 
-function getSlotState(key: string): KeySlotState {
-  let state = keySlotStates.get(key);
+const TEXT_MODEL_CHAIN = ['gemini-helium', 'gemini-3.5-flash-lite'] as const;
+
+function getSlotState(key: string, model = 'default'): KeySlotState {
+  const cacheKey = `${key}::${model}`;
+  let state = keySlotStates.get(cacheKey);
   if (!state) {
     state = {
       cooldownUntil: 0,
@@ -206,7 +223,7 @@ function getSlotState(key: string): KeySlotState {
       successCount: 0,
       failureCount: 0,
     };
-    keySlotStates.set(key, state);
+    keySlotStates.set(cacheKey, state);
   }
   return state;
 }
@@ -218,7 +235,11 @@ function getGeminiClient(key: string, apiVersion?: 'v1beta'): GoogleGenAI {
     client = new GoogleGenAI({
       apiKey: key,
       ...(apiVersion ? { apiVersion } : {}),
-      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+      httpOptions: {
+        headers: { 'User-Agent': 'aistudio-build' },
+        timeout: 60_000,
+        retryOptions: { attempts: 1 },
+      },
     });
     cache.set(key, client);
   }
@@ -317,8 +338,8 @@ export function createRequestFingerprint(scope: string, keyParts: (string | numb
 }
 
 export async function runWithGeminiFailover<T>(
-  operation: (ai: GoogleGenAI) => Promise<T>,
-  options: { apiVersion?: 'v1beta'; timeoutMs?: number; label: string },
+  operation: (ai: GoogleGenAI, model: string, signal: AbortSignal) => Promise<T>,
+  options: { apiVersion?: 'v1beta'; timeoutMs?: number; label: string; models?: readonly string[] },
 ): Promise<{ result: T; meta: AiMeta }> {
   const keys = discoverGeminiKeys();
   if (keys.length === 0) {
@@ -327,89 +348,113 @@ export async function runWithGeminiFailover<T>(
 
   poolTotalRequests += 1;
   const startedAt = Date.now();
-  const now = startedAt;
-  const startIdx = roundRobinCursor % keys.length;
-  roundRobinCursor = (roundRobinCursor + 1) % keys.length;
+  const baseModels =
+    options.models && options.models.length > 0
+      ? options.models
+      : options.apiVersion === 'v1beta'
+        ? (['gemini-3.8-flash-tts'] as const)
+        : TEXT_MODEL_CHAIN;
+  const models = getOrderedModels(baseModels);
 
-  const ordered = keys.map((_, offset) => {
-    const slotIndex = (startIdx + offset) % keys.length;
-    const key = keys[slotIndex];
-    const state = getSlotState(key);
-    return { slotIndex, key, state };
-  });
-
-  const healthy = ordered.filter((entry) => entry.state.cooldownUntil <= now);
-  const cooling = ordered
-    .filter((entry) => entry.state.cooldownUntil > now)
-    .sort((a, b) => a.state.cooldownUntil - b.state.cooldownUntil);
-
-  const attemptOrder = healthy.length > 0 ? healthy : cooling;
-  const timeoutMs = options.timeoutMs ?? (options.apiVersion === 'v1beta' ? 50_000 : 55_000);
-  const modelName = options.apiVersion === 'v1beta' ? 'gemini-3.8-flash-tts' : 'gemini-helium';
-
+  const timeoutMs = options.timeoutMs ?? (options.apiVersion === 'v1beta' ? 45_000 : 18_000);
   let lastErr: unknown;
   let failoversUsed = 0;
 
-  for (let i = 0; i < attemptOrder.length; i += 1) {
-    const { slotIndex, key, state } = attemptOrder[i];
-    try {
-      const client = getGeminiClient(key, options.apiVersion);
-      const result = await withTimeout(operation(client), timeoutMs);
-      state.cooldownUntil = 0;
-      state.consecutiveFailures = 0;
-      state.lastFailureReason = null;
-      state.successCount += 1;
-      recordProviderStat('gemini', 'success');
-      return {
-        result,
-        meta: {
-          provider: `gemini-key-${slotIndex + 1}`,
-          model: modelName,
-          latencyMs: Date.now() - startedAt,
-          failoversUsed,
-        },
-      };
-    } catch (err) {
-      lastErr = err;
-      const classified = classifyAiError(err);
-      state.failureCount += 1;
-      state.consecutiveFailures += 1;
-      state.lastFailureReason = classified.category;
+  for (let mIdx = 0; mIdx < models.length; mIdx += 1) {
+    const modelName = models[mIdx];
+    const now = Date.now();
+    const startIdx = roundRobinCursor % keys.length;
+    roundRobinCursor = (roundRobinCursor + 1) % keys.length;
 
-      logAiError(
-        options.label,
-        `gemini-key-${slotIndex + 1}`,
-        modelName,
-        classified.category,
-        `Attempt ${i + 1}/${attemptOrder.length} failed (${classified.category})`,
-      );
+    const ordered = keys.map((_, offset) => {
+      const slotIndex = (startIdx + offset) % keys.length;
+      const key = keys[slotIndex];
+      const state = getSlotState(key, modelName);
+      return { slotIndex, key, state };
+    });
 
-      if (!classified.retryable) {
-        poolTotalFailures += 1;
-        recordProviderStat('gemini', 'failure', classified.category);
-        throw err;
-      }
+    const healthy = prioritizeLastGood(
+      ordered.filter((entry) => entry.state.cooldownUntil <= now),
+      modelName,
+    );
+    const attemptOrder =
+      healthy.length > 0
+        ? healthy
+        : mIdx < models.length - 1
+          ? []
+          : ordered.sort((a, b) => a.state.cooldownUntil - b.state.cooldownUntil).slice(0, 1);
 
-      const backoffMultiplier = Math.min(4, Math.max(1, state.consecutiveFailures));
-      const cooldownMs = Math.min(30 * 60 * 1000, classified.cooldownMs * backoffMultiplier);
-      state.cooldownUntil = Date.now() + cooldownMs;
+    for (let i = 0; i < attemptOrder.length; i += 1) {
+      const { slotIndex, key, state } = attemptOrder[i];
+      const attemptController = new AbortController();
+      const attemptTimer = setTimeout(() => attemptController.abort(), timeoutMs);
+      try {
+        const client = getGeminiClient(key, options.apiVersion);
+        const result = await withTimeout(operation(client, modelName, attemptController.signal), timeoutMs + 500);
+        clearTimeout(attemptTimer);
+        state.cooldownUntil = 0;
+        state.consecutiveFailures = 0;
+        state.lastFailureReason = null;
+        state.successCount += 1;
+        if (!options.apiVersion) {
+          lastGoodKey = key;
+          lastGoodModel = modelName;
+        }
+        recordProviderStat('gemini', 'success');
+        return {
+          result,
+          meta: {
+            provider: `gemini-key-${slotIndex + 1}`,
+            model: modelName,
+            latencyMs: Date.now() - startedAt,
+            failoversUsed,
+          },
+        };
+      } catch (err) {
+        clearTimeout(attemptTimer);
+        lastErr = err;
+        const classified = classifyAiError(err);
+        state.failureCount += 1;
+        state.consecutiveFailures += 1;
+        state.lastFailureReason = classified.category;
 
-      if (i < attemptOrder.length - 1) {
+        logAiError(
+          options.label,
+          `gemini-key-${slotIndex + 1}`,
+          modelName,
+          classified.category,
+          `Attempt ${i + 1}/${attemptOrder.length} on ${modelName} failed (${classified.category})`,
+        );
+
+        if (!classified.retryable) {
+          poolTotalFailures += 1;
+          recordProviderStat('gemini', 'failure', classified.category);
+          throw err;
+        }
+
+        const errMsg = err instanceof Error ? err.message.toLowerCase() : '';
+        const isDailyQuota = errMsg.includes('per day') || errMsg.includes('requests per day');
+        const backoffMultiplier = Math.min(4, Math.max(1, state.consecutiveFailures));
+        const cooldownMs = isDailyQuota
+          ? 60 * 60 * 1000
+          : Math.min(30 * 60 * 1000, classified.cooldownMs * backoffMultiplier);
+        state.cooldownUntil = Date.now() + cooldownMs;
+
         failoversUsed += 1;
         poolTotalFailovers += 1;
         recordProviderStat('gemini', 'failover', classified.category);
         console.warn(
-          `[AI Router] ${options.label}: gemini slot #${slotIndex + 1}/${keys.length} hit ${classified.category}; rotating.`,
+          `[AI Router] ${options.label}: slot #${slotIndex + 1}/${keys.length} (${modelName}) hit ${classified.category}; rotating.`,
         );
-        // Short jittered backoff before retrying next key
-        await waitMs(150 + Math.min(600, i * 150));
-      } else {
-        poolTotalFailures += 1;
-        recordProviderStat('gemini', 'failure', classified.category);
+        if (i < attemptOrder.length - 1) {
+          await waitMs(60);
+        }
       }
     }
   }
 
+  poolTotalFailures += 1;
+  recordProviderStat('gemini', 'failure', classifyAiError(lastErr).category);
   throw lastErr ?? new Error('ALL_GEMINI_KEYS_FAILED');
 }
 
@@ -479,33 +524,46 @@ export async function generateStructuredJson<T>(options: {
   systemInstruction: string;
   prompt: string;
   schema: Record<string, unknown>;
+  imagePart?: { mime_type: string; data: string } | null;
   timeoutMs?: number;
 }): Promise<{ data: T; meta: AiMeta }> {
-  const timeoutMs = options.timeoutMs ?? 55_000;
+  const timeoutMs = options.timeoutMs ?? 28_000;
   let lastError: unknown;
 
-  // Provider A: Gemini multi-key failover pool
+  const input = options.imagePart
+    ? [
+        { type: 'image' as const, mime_type: options.imagePart.mime_type, data: options.imagePart.data },
+        { type: 'text' as const, text: options.prompt },
+      ]
+    : options.prompt;
+
+  // Provider A: Gemini multi-key & model failover pool
   if (discoverGeminiKeys().length > 0) {
     try {
       const { result, meta } = await runWithGeminiFailover(
-        (ai) =>
-          ai.interactions.create({
-            model: 'gemini-helium',
-            input: options.prompt,
-            system_instruction: options.systemInstruction,
-            store: false,
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: options.schema,
+        (ai, model, signal) =>
+          ai.interactions.create(
+            {
+              model,
+              input,
+              system_instruction: options.systemInstruction,
+              generation_config: { thinking_level: 'low' },
+              store: false,
+              response_format: {
+                type: 'text',
+                mime_type: 'application/json',
+                schema: options.schema,
+              },
             },
-          }),
+            { maxRetries: 0, signal },
+          ),
         { label: options.label, timeoutMs },
       );
 
       const raw = result.output_text?.trim();
       if (!raw) throw new Error('Empty JSON response received from AI provider.');
-      return { data: JSON.parse(raw) as T, meta };
+      const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+      return { data: JSON.parse(cleaned) as T, meta };
     } catch (err) {
       lastError = err;
     }
@@ -520,7 +578,7 @@ export async function generateStructuredJson<T>(options: {
         systemInstruction: `${options.systemInstruction}\nReturn ONLY valid JSON matching this schema: ${JSON.stringify(options.schema)}`,
         prompt: options.prompt,
         jsonMode: true,
-        timeoutMs: Math.min(45_000, timeoutMs),
+        timeoutMs: Math.min(30_000, timeoutMs),
         label: options.label,
       });
       const cleaned = text.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
@@ -539,19 +597,23 @@ export async function generatePlainText(options: {
   prompt: string;
   timeoutMs?: number;
 }): Promise<{ text: string; meta: AiMeta }> {
-  const timeoutMs = options.timeoutMs ?? 55_000;
+  const timeoutMs = options.timeoutMs ?? 28_000;
   let lastError: unknown;
 
   if (discoverGeminiKeys().length > 0) {
     try {
       const { result, meta } = await runWithGeminiFailover(
-        (ai) =>
-          ai.interactions.create({
-            model: 'gemini-helium',
-            input: options.prompt,
-            system_instruction: options.systemInstruction,
-            store: false,
-          }),
+        (ai, model, signal) =>
+          ai.interactions.create(
+            {
+              model,
+              input: options.prompt,
+              system_instruction: options.systemInstruction,
+              generation_config: { thinking_level: 'low' },
+              store: false,
+            },
+            { maxRetries: 0, signal },
+          ),
         { label: options.label, timeoutMs },
       );
       const text = result.output_text?.trim();
@@ -569,7 +631,7 @@ export async function generatePlainText(options: {
         systemInstruction: options.systemInstruction,
         prompt: options.prompt,
         jsonMode: false,
-        timeoutMs: Math.min(45_000, timeoutMs),
+        timeoutMs: Math.min(30_000, timeoutMs),
         label: options.label,
       });
     } catch (err) {
@@ -589,131 +651,178 @@ export async function streamTutorReply(options: {
   label: string;
   systemInstruction: string;
   messages: { role: 'user' | 'assistant'; content: string }[];
+  imagePart?: { mime_type: string; data: string } | null;
   callbacks: StreamCallbacks;
   timeoutMs?: number;
 }): Promise<AiMeta> {
   const startedAt = Date.now();
   const keys = discoverGeminiKeys();
-  const timeoutMs = options.timeoutMs ?? 60_000;
+  const connectTimeoutMs = Math.min(8_000, options.timeoutMs ?? 8_000);
 
   // Build clean multi-turn transcript prompt for stateless Interactions API streaming
-  const formattedInput = options.messages
-    .map((m) => `${m.role === 'user' ? 'Student' : 'Gyanzy Tutor'}: ${m.content}`)
-    .join('\n\n')
-    .concat('\n\nGyanzy Tutor:');
+  const formattedInput =
+    options.messages.length > 0
+      ? options.messages
+          .map((m) => `${m.role === 'user' ? 'Student' : 'Gyanzy Tutor'}: ${m.content}`)
+          .join('\n\n')
+          .concat('\n\nGyanzy Tutor:')
+      : 'Please help me analyze this attached image step by step.';
+
+  const input = options.imagePart
+    ? [
+        { type: 'image' as const, mime_type: options.imagePart.mime_type, data: options.imagePart.data },
+        { type: 'text' as const, text: formattedInput },
+      ]
+    : formattedInput;
 
   let lastErr: unknown;
   let failoversUsed = 0;
 
   if (keys.length > 0) {
-    const startIdx = roundRobinCursor % keys.length;
-    roundRobinCursor = (roundRobinCursor + 1) % keys.length;
-    const now = Date.now();
-
-    const ordered = keys.map((_, offset) => {
-      const slotIndex = (startIdx + offset) % keys.length;
-      return { slotIndex, key: keys[slotIndex], state: getSlotState(keys[slotIndex]) };
-    });
-    const healthy = ordered.filter((e) => e.state.cooldownUntil <= now);
-    const cooling = ordered
-      .filter((e) => e.state.cooldownUntil > now)
-      .sort((a, b) => a.state.cooldownUntil - b.state.cooldownUntil);
-    const attemptOrder = healthy.length > 0 ? healthy : cooling;
-
     poolTotalRequests += 1;
+    const models = getOrderedModels(TEXT_MODEL_CHAIN);
 
-    for (let i = 0; i < attemptOrder.length; i += 1) {
-      if (options.callbacks.signal?.aborted) {
-        return { provider: 'cancelled', model: 'gemini-helium', latencyMs: Date.now() - startedAt, failoversUsed };
-      }
+    for (let mIdx = 0; mIdx < models.length; mIdx += 1) {
+      const modelName = models[mIdx];
+      const now = Date.now();
+      const startIdx = roundRobinCursor % keys.length;
+      roundRobinCursor = (roundRobinCursor + 1) % keys.length;
 
-      const { slotIndex, key, state } = attemptOrder[i];
-      let emittedAny = false;
-      const timer = setTimeout(() => {
-        // Timeout only marks attempt failed if nothing streamed yet
-      }, timeoutMs);
+      const ordered = keys.map((_, offset) => {
+        const slotIndex = (startIdx + offset) % keys.length;
+        return { slotIndex, key: keys[slotIndex], state: getSlotState(keys[slotIndex], modelName) };
+      });
+      const healthy = prioritizeLastGood(
+        ordered.filter((e) => e.state.cooldownUntil <= now),
+        modelName,
+      );
+      const attemptOrder =
+        healthy.length > 0
+          ? healthy
+          : mIdx < models.length - 1
+            ? []
+            : ordered.sort((a, b) => a.state.cooldownUntil - b.state.cooldownUntil).slice(0, 1);
 
-      try {
-        const ai = getGeminiClient(key);
-        const stream = await withTimeout(
-          ai.interactions.create({
-            model: 'gemini-helium',
-            input: formattedInput,
-            system_instruction: options.systemInstruction,
-            store: false,
-            stream: true,
-          }) as Promise<AsyncIterable<Record<string, unknown>>>,
-          25_000,
-        );
-
-        for await (const rawChunk of stream) {
-          if (options.callbacks.signal?.aborted) {
-            clearTimeout(timer);
-            return {
-              provider: `gemini-key-${slotIndex + 1}`,
-              model: 'gemini-helium',
-              latencyMs: Date.now() - startedAt,
-              failoversUsed,
-            };
-          }
-          const deltaObj = rawChunk?.delta as { type?: string; text?: string } | undefined;
-          const textPiece =
-            rawChunk?.event_type === 'content.delta' && deltaObj?.type === 'text' && typeof deltaObj.text === 'string'
-              ? deltaObj.text
-              : typeof rawChunk?.output_text === 'string' && !emittedAny
-                ? rawChunk.output_text
-                : '';
-
-          if (textPiece) {
-            emittedAny = true;
-            options.callbacks.onDelta(textPiece);
-          }
-        }
-
-        clearTimeout(timer);
-        if (!emittedAny) {
-          throw new Error('Empty stream received from AI provider.');
-        }
-
-        state.cooldownUntil = 0;
-        state.consecutiveFailures = 0;
-        state.lastFailureReason = null;
-        state.successCount += 1;
-        recordProviderStat('gemini', 'success');
-
-        return {
-          provider: `gemini-key-${slotIndex + 1}`,
-          model: 'gemini-helium',
-          latencyMs: Date.now() - startedAt,
-          failoversUsed,
-        };
-      } catch (err) {
-        clearTimeout(timer);
+      for (let i = 0; i < attemptOrder.length; i += 1) {
         if (options.callbacks.signal?.aborted) {
-          return { provider: 'cancelled', model: 'gemini-helium', latencyMs: Date.now() - startedAt, failoversUsed };
+          return { provider: 'cancelled', model: modelName, latencyMs: Date.now() - startedAt, failoversUsed };
         }
-        // If partial content was already streamed to the student, do not silently switch providers mid-sentence
-        if (emittedAny) {
-          throw err;
-        }
-        lastErr = err;
-        const classified = classifyAiError(err);
-        state.failureCount += 1;
-        state.consecutiveFailures += 1;
-        state.lastFailureReason = classified.category;
-        logAiError(options.label, `gemini-key-${slotIndex + 1}`, 'gemini-helium', classified.category, 'Stream attempt failed');
 
-        const cooldownMs = Math.min(30 * 60 * 1000, classified.cooldownMs * Math.min(4, state.consecutiveFailures));
-        state.cooldownUntil = Date.now() + cooldownMs;
+        const { slotIndex, key, state } = attemptOrder[i];
+        let emittedAny = false;
+        const attemptController = new AbortController();
+        const onOuterAbort = () => attemptController.abort();
+        options.callbacks.signal?.addEventListener('abort', onOuterAbort, { once: true });
+        const connectTimer = setTimeout(() => {
+          if (!emittedAny) attemptController.abort();
+        }, connectTimeoutMs);
 
-        if (i < attemptOrder.length - 1) {
+        try {
+          const ai = getGeminiClient(key);
+          const stream = await withTimeout(
+            ai.interactions.create(
+              {
+                model: modelName,
+                input,
+                system_instruction: options.systemInstruction,
+                generation_config: { thinking_level: 'low' },
+                store: false,
+                stream: true,
+              },
+              { maxRetries: 0, signal: attemptController.signal },
+            ) as Promise<AsyncIterable<Record<string, unknown>>>,
+            connectTimeoutMs + 500,
+          );
+
+          for await (const rawChunk of stream) {
+            if (options.callbacks.signal?.aborted) {
+              return {
+                provider: `gemini-key-${slotIndex + 1}`,
+                model: modelName,
+                latencyMs: Date.now() - startedAt,
+                failoversUsed,
+              };
+            }
+            const deltaObj = rawChunk?.delta as { type?: string; text?: string } | undefined;
+            const eventType = rawChunk?.event_type;
+            const textPiece =
+              (eventType === 'step.delta' || eventType === 'content.delta') &&
+              deltaObj?.type === 'text' &&
+              typeof deltaObj.text === 'string'
+                ? deltaObj.text
+                : deltaObj?.type === 'text' && typeof deltaObj.text === 'string'
+                  ? deltaObj.text
+                  : typeof rawChunk?.output_text === 'string' && !emittedAny
+                    ? rawChunk.output_text
+                    : '';
+
+            if (textPiece) {
+              if (!emittedAny) clearTimeout(connectTimer);
+              emittedAny = true;
+              options.callbacks.onDelta(textPiece);
+            }
+          }
+
+          clearTimeout(connectTimer);
+          if (!emittedAny) {
+            throw new Error('Empty stream received from AI provider.');
+          }
+
+          state.cooldownUntil = 0;
+          state.consecutiveFailures = 0;
+          state.lastFailureReason = null;
+          state.successCount += 1;
+          lastGoodKey = key;
+          lastGoodModel = modelName;
+          recordProviderStat('gemini', 'success');
+
+          return {
+            provider: `gemini-key-${slotIndex + 1}`,
+            model: modelName,
+            latencyMs: Date.now() - startedAt,
+            failoversUsed,
+          };
+        } catch (err) {
+          clearTimeout(connectTimer);
+          if (options.callbacks.signal?.aborted) {
+            return { provider: 'cancelled', model: modelName, latencyMs: Date.now() - startedAt, failoversUsed };
+          }
+          // If partial content was already streamed to the student, do not silently switch providers mid-sentence
+          if (emittedAny) {
+            throw err;
+          }
+          lastErr = err;
+          const classified = classifyAiError(err);
+          state.failureCount += 1;
+          state.consecutiveFailures += 1;
+          state.lastFailureReason = classified.category;
+          logAiError(
+            options.label,
+            `gemini-key-${slotIndex + 1}`,
+            modelName,
+            classified.category,
+            `Stream attempt failed on ${modelName} (${classified.category})`,
+          );
+
+          const errMsg = err instanceof Error ? err.message.toLowerCase() : '';
+          const isDailyQuota = errMsg.includes('per day') || errMsg.includes('requests per day');
+          const cooldownMs = isDailyQuota
+            ? 60 * 60 * 1000
+            : Math.min(30 * 60 * 1000, classified.cooldownMs * Math.min(4, state.consecutiveFailures));
+          state.cooldownUntil = Date.now() + cooldownMs;
+
           failoversUsed += 1;
           poolTotalFailovers += 1;
           recordProviderStat('gemini', 'failover', classified.category);
-          await waitMs(120);
-        } else {
-          poolTotalFailures += 1;
-          recordProviderStat('gemini', 'failure', classified.category);
+          console.warn(
+            `[AI Router] ${options.label}: stream slot #${slotIndex + 1}/${keys.length} (${modelName}) hit ${classified.category}; rotating.`,
+          );
+          if (i < attemptOrder.length - 1) {
+            await waitMs(60);
+          }
+        } finally {
+          clearTimeout(connectTimer);
+          options.callbacks.signal?.removeEventListener('abort', onOuterAbort);
         }
       }
     }
@@ -728,7 +837,7 @@ export async function streamTutorReply(options: {
         systemInstruction: options.systemInstruction,
         prompt: formattedInput,
         jsonMode: false,
-        timeoutMs: 45_000,
+        timeoutMs: 35_000,
         label: options.label,
       });
       options.callbacks.onDelta(text);
@@ -738,6 +847,8 @@ export async function streamTutorReply(options: {
     }
   }
 
+  poolTotalFailures += 1;
+  recordProviderStat('gemini', 'failure', classifyAiError(lastErr).category);
   throw lastErr ?? new Error('No AI provider is configured. Please add GEMINI_API_KEY in Settings > Secrets.');
 }
 
@@ -747,8 +858,11 @@ export function getAiPoolTelemetry() {
   let healthyKeys = 0;
   let cooldownKeys = 0;
   for (const key of keys) {
-    const state = keySlotStates.get(key);
-    if (!state || state.cooldownUntil <= now) healthyKeys += 1;
+    const anyHealthy = TEXT_MODEL_CHAIN.some((m) => {
+      const state = keySlotStates.get(`${key}::${m}`);
+      return !state || state.cooldownUntil <= now;
+    });
+    if (anyHealthy) healthyKeys += 1;
     else cooldownKeys += 1;
   }
 
@@ -771,7 +885,7 @@ export function getAiPoolTelemetry() {
     providers: [
       {
         id: 'gemini',
-        model: 'gemini-helium',
+        model: TEXT_MODEL_CHAIN.join(' -> '),
         configured: keys.length > 0,
         keyCount: keys.length,
         healthyKeys,
