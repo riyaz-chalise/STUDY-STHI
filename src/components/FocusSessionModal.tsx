@@ -76,7 +76,7 @@ export function FocusSessionModal({
             <Mascot id="science" size="xs" reaction={running ? 'thinking' : 'idle'} />
             <div>
               <p className="text-[11px] font-medium text-[#10B981]">
-                {running ? 'Live Study Pulse synced to Parent View' : 'Distraction-Free Sprint'}
+                {running ? 'Focus sprint in progress' : 'Distraction-Free Sprint'}
               </p>
               <h3 id="focus-timer-title" className="font-display text-xl font-bold">
                 Focus Study Timer

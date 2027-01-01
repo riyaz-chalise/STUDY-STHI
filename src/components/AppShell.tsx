@@ -156,11 +156,11 @@ export function AppShell({
           <span className="w-8 h-8 rounded-lg bg-white ring-1 ring-black/10 dark:ring-white/20 inline-flex items-center justify-center overflow-hidden shrink-0">
             <img
               src="/assets/aistudio/image_5b3e3bce_9112a767.jpg"
-              alt="Study Sathi logo"
+              alt="Gyanzy logo"
               className="w-full h-full object-contain scale-110"
             />
           </span>
-          <span>Study Sathi</span>
+          <span>Gyanzy</span>
         </a>
         <button
           type="button"
@@ -227,7 +227,7 @@ export function AppShell({
             Home
           </a>
           <a
-            href="https://wa.me/9779803800080?text=Namaste%20Study%20Sathi%2C%20I%20need%20help."
+            href="https://wa.me/9779803800080?text=Namaste%20Gyanzy%2C%20I%20need%20help."
             target="_blank"
             rel="noopener noreferrer"
             className="font-medium text-[#059669] dark:text-[#10B981] hover:underline whitespace-nowrap"
@@ -283,7 +283,7 @@ export function AppShell({
                 }}
                 className="hidden sm:inline text-[#6B7280] dark:text-slate-400 hover:text-[#111827] dark:hover:text-white whitespace-nowrap shrink-0"
               >
-                Study Sathi
+                Gyanzy
               </a>
               <span aria-hidden="true" className="hidden sm:inline text-slate-300 dark:text-slate-600">
                 /
@@ -383,7 +383,7 @@ export function AppShell({
         {/* Quiet Workspace Footer */}
         <footer className="border-t border-slate-200 dark:border-white/10 py-5 px-4 sm:px-6 lg:px-8 text-xs text-[#6B7280] dark:text-slate-400">
           <div className="max-w-[1280px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-            <span>Study Sathi · Classes 1–12 (CDC, BLE, SEE &amp; NEB)</span>
+            <span>Gyanzy · Classes 1–12 (CDC, BLE, SEE &amp; NEB)</span>
             <div className="flex flex-wrap items-center gap-4">
               <a
                 href="/about"

@@ -1,4 +1,4 @@
-# Study Sahi Firestore Security Specification
+# Gyanzy Firestore Security Specification
 
 ## Data Invariants
 1. Every document in `/users/{userId}` and `/users/{userId}/mistakes/{mistakeId}` belongs strictly to `request.auth.uid == userId`.

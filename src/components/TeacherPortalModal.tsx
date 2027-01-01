@@ -46,7 +46,7 @@ export function TeacherPortalModal({ open, onClose }: TeacherPortalModalProps) {
 
   const handleCopyLink = async (a: TeacherAssignment) => {
     try {
-      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://studysathi.np';
+      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://gyanzy.pages.dev';
       await navigator.clipboard.writeText(
         `${origin}/?hw=${encodeURIComponent(a.id)}&g=${encodeURIComponent(a.grade)}&t=${encodeURIComponent(a.title)}`,
       );

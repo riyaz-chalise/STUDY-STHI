@@ -1,98 +1,12 @@
-export interface RouteSeoMeta {
-  title: string;
-  description: string;
-  canonicalPath: string;
-  noindex?: boolean;
-}
+import {
+  PUBLIC_SEO_ROUTES,
+  RouteSeoMeta,
+  SEO_ORIGIN,
+  SHARED_FAQ_ITEMS,
+  isPrivateOrAuthPath,
+} from '../../shared/seoRoutes';
 
-const ORIGIN = 'https://studysathi.pages.dev';
-
-const PUBLIC_META: Record<string, RouteSeoMeta> = {
-  '/': {
-    title: 'Study Sathi — Hint-First AI Study Platform for Nepal (Classes 1–12)',
-    description:
-      'Curriculum-aligned AI tutoring, mock exams, interactive science labs, and verified parent visibility for Nepali students in Classes 1–12 (CDC, BLE, SEE, NEB).',
-    canonicalPath: '/',
-  },
-  '/features': {
-    title: 'Features — Study Sathi',
-    description:
-      'Explore Study Sathi’s hint-first AI tutor, handwritten answer checker, study packs, mistake vault, mock exams, focus timer, and interactive labs.',
-    canonicalPath: '/features',
-  },
-  '/study-packs': {
-    title: 'Study Packs & Flashcards — Study Sathi',
-    description:
-      'Class-wise and chapter-wise study packs, flashcards, and spaced-repetition Mistake Vault organized for Nepal Classes 1–12.',
-    canonicalPath: '/study-packs',
-  },
-  '/ai-tutor': {
-    title: 'Hint-First AI Tutor (English & Nepali) — Study Sathi',
-    description:
-      'Ask homework questions in English or Nepali and receive structured step-by-step hints instead of copy-paste answers.',
-    canonicalPath: '/ai-tutor',
-  },
-  '/mock-exams': {
-    title: 'Mock Exams & Question Bank — Study Sathi',
-    description:
-      'Practice BLE, SEE, and NEB mock exams with timed submissions, real scoring, explanations, and saved attempt history.',
-    canonicalPath: '/mock-exams',
-  },
-  '/labs': {
-    title: 'Interactive Science & Math Labs — Study Sathi',
-    description:
-      'Hands-on browser simulations for Ohm’s Law, 3D geometry exploration, and chemical equation balancing for Classes 6–12.',
-    canonicalPath: '/labs',
-  },
-  '/for-parents': {
-    title: 'For Parents — Study Sathi',
-    description:
-      'Link your child’s account with explicit approval to review real mock scores, completed study sessions, and weak subjects.',
-    canonicalPath: '/for-parents',
-  },
-  '/for-schools': {
-    title: 'For Teachers & Schools — Study Sathi',
-    description:
-      'Create classes, share join codes, assign structured homework links, and manage assignments from a dedicated teacher workspace.',
-    canonicalPath: '/for-schools',
-  },
-  '/pricing': {
-    title: 'Pricing Plans (NPR) — Study Sathi',
-    description:
-      'Transparent proposed plans for Nepal families: Starter NPR 0, Sathi Pass NPR 299, Board Pro NPR 399, and Topper Plus NPR 499/month.',
-    canonicalPath: '/pricing',
-  },
-  '/about': {
-    title: 'About Study Sathi — Independent Nepal EdTech',
-    description:
-      'Learn about Study Sathi’s hint-first teaching mission, privacy commitments, and curriculum organization for Nepali families.',
-    canonicalPath: '/about',
-  },
-  '/contact': {
-    title: 'Contact & Support — Study Sathi',
-    description:
-      'Contact Study Sathi for technical support, billing questions, school inquiries, or data deletion requests via form or WhatsApp 9803800080.',
-    canonicalPath: '/contact',
-  },
-  '/faq': {
-    title: 'Frequently Asked Questions — Study Sathi',
-    description:
-      'Answers about hint-first tutoring, Nepal curricula, pricing, manual eSewa verification, privacy, and minor safety.',
-    canonicalPath: '/faq',
-  },
-  '/privacy': {
-    title: 'Privacy Policy — Study Sathi',
-    description:
-      'How Study Sathi protects student data, handles optional AI requests, supports parental oversight, and enables account deletion.',
-    canonicalPath: '/privacy',
-  },
-  '/terms': {
-    title: 'Terms of Service — Study Sathi',
-    description:
-      'Terms governing educational use, academic integrity, accounts, manual eSewa payment verification, and service availability.',
-    canonicalPath: '/terms',
-  },
-};
+export type { RouteSeoMeta };
 
 function upsertMeta(selector: string, attr: 'name' | 'property', key: string, content: string) {
   let el = document.head.querySelector<HTMLMetaElement>(selector);
@@ -114,46 +28,132 @@ function upsertCanonical(href: string) {
   el.setAttribute('href', href);
 }
 
+function removeCanonical() {
+  const el = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  if (el) el.remove();
+}
+
+function upsertRouteJsonLd(meta: RouteSeoMeta) {
+  const scriptId = 'gyanzy-route-jsonld';
+  let el = document.getElementById(scriptId) as HTMLScriptElement | null;
+  if (!el) {
+    el = document.createElement('script');
+    el.id = scriptId;
+    el.type = 'application/ld+json';
+    document.head.appendChild(el);
+  }
+
+  const pageUrl = `${SEO_ORIGIN}${meta.canonicalPath}`;
+  const breadcrumbItems =
+    meta.canonicalPath === '/'
+      ? [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            name: 'Home',
+            item: `${SEO_ORIGIN}/`,
+          },
+        ]
+      : [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            name: 'Home',
+            item: `${SEO_ORIGIN}/`,
+          },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: meta.breadcrumbName,
+            item: pageUrl,
+          },
+        ];
+
+  const graph: Record<string, unknown>[] = [
+    {
+      '@type': 'WebPage',
+      '@id': `${pageUrl}#webpage`,
+      url: pageUrl,
+      name: meta.title,
+      description: meta.description,
+      isPartOf: { '@id': `${SEO_ORIGIN}/#website` },
+      about: { '@id': `${SEO_ORIGIN}/#organization` },
+    },
+    {
+      '@type': 'BreadcrumbList',
+      '@id': `${pageUrl}#breadcrumb`,
+      itemListElement: breadcrumbItems,
+    },
+  ];
+
+  if (meta.includeFaqSchema) {
+    graph.push({
+      '@type': 'FAQPage',
+      '@id': `${pageUrl}#faq`,
+      mainEntity: SHARED_FAQ_ITEMS.map((item) => ({
+        '@type': 'Question',
+        name: item.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: item.answer,
+        },
+      })),
+    });
+  }
+
+  el.textContent = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@graph': graph,
+  });
+}
+
+function clearRouteJsonLd() {
+  const el = document.getElementById('gyanzy-route-jsonld');
+  if (el) el.remove();
+}
+
 export function applyRouteSeo(pathname: string) {
   if (typeof document === 'undefined') return;
 
-  const isPrivate =
-    pathname.startsWith('/app') ||
-    pathname.startsWith('/parent') ||
-    pathname.startsWith('/teacher') ||
-    pathname.startsWith('/admin') ||
-    pathname === '/login' ||
-    pathname === '/signup' ||
-    pathname === '/forgot-password' ||
-    pathname === '/reset-password' ||
-    pathname === '/verify-email';
+  const cleanPath = (pathname || '/').split('?')[0].split('#')[0].replace(/\/+$/, '') || '/';
+  const normalized = cleanPath.toLowerCase();
+  const meta = PUBLIC_SEO_ROUTES[normalized];
 
-  const meta = PUBLIC_META[pathname];
   if (meta) {
     document.title = meta.title;
     upsertMeta('meta[name="description"]', 'name', 'description', meta.description);
+    upsertMeta('meta[property="og:type"]', 'property', 'og:type', meta.ogType || 'website');
     upsertMeta('meta[property="og:title"]', 'property', 'og:title', meta.title);
     upsertMeta('meta[property="og:description"]', 'property', 'og:description', meta.description);
-    upsertMeta('meta[property="og:url"]', 'property', 'og:url', `${ORIGIN}${meta.canonicalPath}`);
+    upsertMeta('meta[property="og:url"]', 'property', 'og:url', `${SEO_ORIGIN}${meta.canonicalPath}`);
     upsertMeta('meta[name="twitter:title"]', 'name', 'twitter:title', meta.title);
     upsertMeta('meta[name="twitter:description"]', 'name', 'twitter:description', meta.description);
-    upsertMeta('meta[name="robots"]', 'name', 'robots', 'index, follow, max-image-preview:large, max-snippet:-1');
-    upsertCanonical(`${ORIGIN}${meta.canonicalPath}`);
+    upsertMeta(
+      'meta[name="robots"]',
+      'name',
+      'robots',
+      'index, follow, max-image-preview:large, max-snippet:-1',
+    );
+    upsertCanonical(`${SEO_ORIGIN}${meta.canonicalPath}`);
+    upsertRouteJsonLd(meta);
     return;
   }
 
-  if (isPrivate) {
-    const segment = pathname.split('/').filter(Boolean).pop() || 'workspace';
+  if (isPrivateOrAuthPath(normalized)) {
+    const segment = normalized.split('/').filter(Boolean).pop() || 'workspace';
     const pretty = segment
       .split('-')
       .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
       .join(' ');
-    document.title = `${pretty} · Study Sathi`;
+    document.title = `${pretty} · Gyanzy`;
     upsertMeta('meta[name="robots"]', 'name', 'robots', 'noindex, nofollow');
-    upsertCanonical(`${ORIGIN}${pathname}`);
+    removeCanonical();
+    clearRouteJsonLd();
     return;
   }
 
-  document.title = 'Page Not Found · Study Sathi';
+  document.title = 'Page Not Found · Gyanzy';
   upsertMeta('meta[name="robots"]', 'name', 'robots', 'noindex, nofollow');
+  removeCanonical();
+  clearRouteJsonLd();
 }

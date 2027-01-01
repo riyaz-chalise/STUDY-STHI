@@ -21,7 +21,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('[Study Sathi ErrorBoundary]', error, info.componentStack);
+    console.error('[Gyanzy ErrorBoundary]', error, info.componentStack);
   }
 
   render() {
@@ -34,7 +34,7 @@ export class ErrorBoundary extends Component<Props, State> {
             </div>
             <h1 className="font-display text-xl font-bold">Something went wrong</h1>
             <p className="text-sm text-[#6B7280] dark:text-slate-400">
-              Study Sathi hit an unexpected display error. Your locally saved progress and cloud account remain safe.
+              Gyanzy hit an unexpected display error. Your locally saved progress and cloud account remain safe.
             </p>
             <button
               type="button"

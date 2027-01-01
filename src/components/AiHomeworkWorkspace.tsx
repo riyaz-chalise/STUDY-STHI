@@ -229,16 +229,19 @@ export function AiHomeworkWorkspace({
   }
 
   return (
-    <section id="tutor" className="w-full space-y-6">
-      <div className="w-full">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-6">
+    <section
+      id="tutor"
+      className="py-14 sm:py-20 px-4 sm:px-6 border-t border-slate-200/80 dark:border-white/10"
+    >
+      <div className="max-w-[1200px] mx-auto">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
           <div>
-            <p className="text-xs font-medium text-[#2563EB] dark:text-[#FBBF24] mb-1">
+            <p className="text-xs font-medium text-[#4B5563] dark:text-slate-400 mb-2">
               {bandMeta.fullLabel} · Hint-first learning
             </p>
-            <h1 className="font-display text-2xl sm:text-[1.75rem] font-bold tracking-[-0.025em] text-[#111827] dark:text-white [text-wrap:balance]">
+            <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-[#111827] dark:text-white [text-wrap:balance]">
               AI Homework &amp; Written Sheet Studio
-            </h1>
+            </h2>
           </div>
 
           <div
@@ -458,7 +461,7 @@ export function AiHomeworkWorkspace({
                       No copying — real understanding first
                     </h3>
                     <p className="mt-2 text-sm text-[#4B5563] dark:text-slate-300 leading-relaxed">
-                      Submit any question on the left. Study Sathi reveals a gentle first clue, key formula, guided steps one at a time, and a simple Nepali summary before showing the final answer.
+                      Submit any question on the left. Gyanzy reveals a gentle first clue, key formula, guided steps one at a time, and a simple Nepali summary before showing the final answer.
                     </p>
                   </div>
                 </div>

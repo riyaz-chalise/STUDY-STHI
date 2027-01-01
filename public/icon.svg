@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Study Sathi">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Gyanzy">
   <rect width="512" height="512" rx="112" fill="#0B1021"/>
   <circle cx="404" cy="116" r="24" fill="#FBBF24"/>
-  <text x="256" y="310" text-anchor="middle" font-family="Plus Jakarta Sans, system-ui, -apple-system, sans-serif" font-weight="800" font-size="210" letter-spacing="-10" fill="#FFFFFF">SS</text>
+  <text x="256" y="310" text-anchor="middle" font-family="Plus Jakarta Sans, system-ui, -apple-system, sans-serif" font-weight="800" font-size="210" letter-spacing="-10" fill="#FFFFFF">GZ</text>
   <rect x="136" y="356" width="240" height="22" rx="11" fill="#10B981"/>
 </svg>

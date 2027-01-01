@@ -4,9 +4,12 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  GraduationCap,
+  KeyRound,
   Loader2,
   MailCheck,
   Moon,
+  Shield,
   Sun,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
@@ -15,22 +18,15 @@ import {
   formatAuthError,
   reloadCurrentUser,
   resendVerificationEmail,
+  requestParentStudentLink,
   resetPasswordWithEmail,
   signInWithEmail,
   signInWithGoogle,
   signUpWithEmail,
   verifyEmailWithCode,
 } from '../lib/firebase';
-import { ThemeMode } from '../types/study';
+import { GradeBand, LanguagePref, ThemeMode } from '../types/study';
 import { AccountRole } from './AuthModal';
-import {
-  BrandMark,
-  Button,
-  FieldLabel,
-  Input,
-  NoticeBanner,
-  SurfaceCard,
-} from './ui/DesignSystem';
 
 export type AuthRoutePath =
   | '/login'
@@ -48,6 +44,8 @@ interface AuthPagesProps {
   onUserUpdated: (user: User | null) => void;
   onRoleChosen: (role: AccountRole) => void;
   onAuthSuccess?: (user: User, explicitRole?: AccountRole) => void;
+  gradeBand?: GradeBand;
+  onGradeChosen?: (band: GradeBand) => void;
 }
 
 export function AuthPages({
@@ -59,8 +57,16 @@ export function AuthPages({
   onUserUpdated,
   onRoleChosen,
   onAuthSuccess,
+  gradeBand = '9-10',
+  onGradeChosen,
 }: AuthPagesProps) {
-  const [role, setRole] = useState<AccountRole>('student');
+  const [role, setRole] = useState<'student' | 'parent'>('student');
+  const [selectedGrade, setSelectedGrade] = useState<GradeBand>(gradeBand);
+  const [preferredLang, setPreferredLang] = useState<LanguagePref>('both');
+  const [childLinkCode, setChildLinkCode] = useState('');
+  const [parentSignupEnabled, setParentSignupEnabled] = useState(true);
+  const [maintenanceBanner, setMaintenanceBanner] = useState('');
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -77,10 +83,20 @@ export function AuthPages({
     setNotice(null);
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
-      const code = params.get('oobCode') || '';
-      setOobCode(code);
+      setOobCode(params.get('oobCode') || '');
       const rawNext = params.get('next') || '';
       setNextQuery(rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '');
+    }
+    if (path === '/signup') {
+      fetch('/api/auth/parent-code-status')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d) {
+            setParentSignupEnabled(d.parentSignupEnabled !== false);
+            setMaintenanceBanner(String(d.maintenanceBanner || ''));
+          }
+        })
+        .catch(() => {});
     }
   }, [path]);
 
@@ -92,7 +108,7 @@ export function AuthPages({
     verifyEmailWithCode(oobCode)
       .then(() => {
         if (!active) return;
-        setNotice('Email verified successfully. Cloud sync and role access are now enabled.');
+        setNotice('Email verified successfully. Cloud sync and workspace access are now enabled.');
         if (currentUser) {
           void reloadCurrentUser().then((u) => onUserUpdated(u));
         }
@@ -115,12 +131,45 @@ export function AuthPages({
       return;
     }
     if (selectedRole === 'parent') onNavigate('/parent/dashboard');
-    else if (selectedRole === 'teacher') onNavigate('/teacher/dashboard');
     else onNavigate('/app/dashboard');
   };
 
   const buildAuthLink = (target: '/login' | '/signup') =>
     nextQuery ? `${target}?next=${encodeURIComponent(nextQuery)}` : target;
+
+  const tryLinkChildAccount = async (user: User) => {
+    const cleaned = childLinkCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!cleaned) return;
+    try {
+      await requestParentStudentLink(user, cleaned);
+    } catch {
+      // Non-blocking: account is already created; parent can retry code inside Parent Portal
+    }
+  };
+
+  const registerProfileOnServer = async (
+    user: User,
+    targetRole: 'student' | 'parent',
+  ): Promise<AccountRole> => {
+    const resp = await fetch('/api/auth/register-profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        uid: user.uid,
+        email: user.email || '',
+        displayName: user.displayName || name.trim() || 'Gyanzy Learner',
+        role: targetRole,
+        gradeBand: selectedGrade,
+        language: preferredLang,
+      }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      throw new Error(data.error || 'Could not complete account setup.');
+    }
+    const confirmedRole = (data.user?.role === 'parent' ? 'parent' : 'student') as AccountRole;
+    return confirmedRole;
+  };
 
   const handleGoogle = async () => {
     setError(null);
@@ -129,15 +178,41 @@ export function AuthPages({
     try {
       const user = await signInWithGoogle();
       onUserUpdated(user);
-      const explicitRole = path === '/signup' ? role : undefined;
-      if (explicitRole) onRoleChosen(explicitRole);
-      if (onAuthSuccess) {
-        onAuthSuccess(user, explicitRole);
+
+      let resolvedRole: AccountRole | undefined;
+      if (path === '/signup') {
+        resolvedRole = await registerProfileOnServer(user, role);
+        if (resolvedRole === 'parent' && childLinkCode.trim()) {
+          await tryLinkChildAccount(user);
+        }
+        onRoleChosen(resolvedRole);
+        onGradeChosen?.(selectedGrade);
       } else {
-        redirectForRole(explicitRole || role);
+        // Login: fetch existing role from server registry if available
+        const statusResp = await fetch(`/api/auth/profile-status?uid=${encodeURIComponent(user.uid)}`);
+        if (statusResp.ok) {
+          const st = await statusResp.json();
+          if (st.found && st.status === 'suspended') {
+            setError('This account has been suspended. Please contact support.');
+            return;
+          }
+          if (st.found && (st.role === 'parent' || st.role === 'student' || st.role === 'teacher')) {
+            resolvedRole = st.role;
+            onRoleChosen(st.role);
+          } else {
+            await registerProfileOnServer(user, 'student');
+            resolvedRole = 'student';
+          }
+        }
+      }
+
+      if (onAuthSuccess) {
+        onAuthSuccess(user, resolvedRole);
+      } else {
+        redirectForRole(resolvedRole || 'student');
       }
     } catch (err) {
-      setError(formatAuthError(err, 'Google Sign-In'));
+      setError(err instanceof Error && !err.message.includes('Firebase:') ? err.message : formatAuthError(err, 'Google Sign-In'));
     } finally {
       setLoading(null);
     }
@@ -155,10 +230,25 @@ export function AuthPages({
     try {
       const user = await signInWithEmail(email, password);
       onUserUpdated(user);
+
+      let resolvedRole: AccountRole | undefined;
+      const statusResp = await fetch(`/api/auth/profile-status?uid=${encodeURIComponent(user.uid)}`);
+      if (statusResp.ok) {
+        const st = await statusResp.json();
+        if (st.found && st.status === 'suspended') {
+          setError('This account has been suspended. Please contact support.');
+          return;
+        }
+        if (st.found && (st.role === 'parent' || st.role === 'student' || st.role === 'teacher')) {
+          resolvedRole = st.role;
+          onRoleChosen(st.role);
+        }
+      }
+
       if (onAuthSuccess) {
-        onAuthSuccess(user);
+        onAuthSuccess(user, resolvedRole);
       } else {
-        redirectForRole(role);
+        redirectForRole(resolvedRole || 'student');
       }
     } catch (err) {
       setError(formatAuthError(err, 'Email Sign-In'));
@@ -186,11 +276,16 @@ export function AuthPages({
     setLoading('signup');
     try {
       const user = await signUpWithEmail(email, password, name);
-      onRoleChosen(role);
+      const confirmedRole = await registerProfileOnServer(user, role);
+      if (confirmedRole === 'parent' && childLinkCode.trim()) {
+        await tryLinkChildAccount(user);
+      }
+      onRoleChosen(confirmedRole);
+      onGradeChosen?.(selectedGrade);
       onUserUpdated(user);
       onNavigate('/verify-email');
     } catch (err) {
-      setError(formatAuthError(err, 'Registration'));
+      setError(err instanceof Error && !err.message.includes('Firebase:') ? err.message : formatAuthError(err, 'Registration'));
     } finally {
       setLoading(null);
     }
@@ -282,7 +377,7 @@ export function AuthPages({
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--ss-canvas)] text-[var(--ss-ink)]">
+    <div className="min-h-screen flex flex-col bg-[#F8F9FA] dark:bg-[#0B1021] text-[#111827] dark:text-[#F8FAFC]">
       <header className="w-full max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <button
@@ -293,69 +388,172 @@ export function AuthPages({
             <ArrowLeft className="w-4 h-4" />
             Home
           </button>
-          <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">
-            /
-          </span>
+          <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">/</span>
           <a
             href="/"
             onClick={(e) => {
               e.preventDefault();
               onNavigate('/');
             }}
+            className="inline-flex items-center gap-2 font-display font-bold text-base"
           >
-            <BrandMark size="sm" />
+            <img
+              src="/assets/aistudio/image_5b3e3bce_9112a767.jpg"
+              alt="Gyanzy"
+              className="w-6 h-6 rounded-md bg-white object-contain"
+            />
+            <span>Gyanzy</span>
           </a>
         </div>
         <button
           type="button"
           onClick={onToggleTheme}
           aria-label="Toggle color theme"
-          className="inline-flex items-center justify-center w-9 h-9 rounded-[10px] border border-slate-200 dark:border-white/15 bg-white dark:bg-[#131A33] cursor-pointer"
+          className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#131A33] cursor-pointer"
         >
           {theme === 'night' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
         </button>
       </header>
 
       <main className="flex-1 flex items-center justify-center px-4 py-10">
-        <SurfaceCard padding="lg" className="w-full max-w-md space-y-6">
+        <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-6 sm:p-8 shadow-xs space-y-6">
+          {maintenanceBanner && path === '/signup' && (
+            <div className="rounded-lg bg-amber-50 dark:bg-[#2B2110] border border-amber-200 dark:border-amber-500/30 p-3 text-xs text-amber-900 dark:text-amber-100">
+              {maintenanceBanner}
+            </div>
+          )}
+
           {(path === '/login' || path === '/signup') && (
             <>
               <div className="space-y-1">
                 <h1 className="font-display text-2xl font-bold tracking-tight">
-                  {path === '/signup' ? 'Create your account' : 'Sign in to Study Sathi'}
+                  {path === '/signup' ? 'How will you use Gyanzy?' : 'Sign in to Gyanzy'}
                 </h1>
                 <p className="text-xs text-[#6B7280] dark:text-slate-400">
                   {path === '/signup'
-                    ? 'Choose your role to get the right workspace.'
-                    : 'Use your Firebase account to access synced progress and portals.'}
+                    ? 'Choose your account type. Roles are locked after registration for security.'
+                    : 'Sign in with your account to access saved learning, tutor history, and mock tests.'}
                 </p>
               </div>
 
               {path === '/signup' && (
-                <div>
-                  <span className="block text-xs font-semibold mb-2">Account role</span>
-                  <div className="grid grid-cols-3 gap-2">
-                    {(['student', 'parent', 'teacher'] as AccountRole[]).map((r) => (
-                      <button
-                        key={r}
-                        type="button"
-                        onClick={() => setRole(r)}
-                        className={`py-2 rounded-lg border text-xs font-semibold capitalize cursor-pointer ${
-                          role === r
-                            ? 'bg-[#EFF6FF] dark:bg-[#1E294D] border-[#2563EB] dark:border-[#FBBF24] text-[#1D4ED8] dark:text-[#FBBF24]'
-                            : 'border-slate-200 dark:border-white/15 text-[#4B5563] dark:text-slate-300'
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRole('student');
+                        setError(null);
+                      }}
+                      className={`text-left p-3.5 rounded-xl border transition-colors cursor-pointer ${
+                        role === 'student'
+                          ? 'bg-[#EFF6FF] dark:bg-[#1E294D] border-[#2563EB] dark:border-[#FBBF24]'
+                          : 'border-slate-200 dark:border-white/15 hover:bg-slate-50 dark:hover:bg-white/5'
+                      }`}
+                    >
+                      <GraduationCap
+                        className={`w-5 h-5 mb-2 ${
+                          role === 'student' ? 'text-[#2563EB] dark:text-[#FBBF24]' : 'text-slate-500'
                         }`}
-                      >
-                        {r}
-                      </button>
-                    ))}
+                      />
+                      <div className="text-sm font-bold text-[#111827] dark:text-white">Student</div>
+                      <div className="text-[11px] text-[#6B7280] dark:text-slate-400 mt-0.5">
+                        Learn, ask AI Tutor &amp; practice mocks
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRole('parent');
+                        setError(null);
+                      }}
+                      className={`text-left p-3.5 rounded-xl border transition-colors cursor-pointer ${
+                        role === 'parent'
+                          ? 'bg-[#EFF6FF] dark:bg-[#1E294D] border-[#2563EB] dark:border-[#FBBF24]'
+                          : 'border-slate-200 dark:border-white/15 hover:bg-slate-50 dark:hover:bg-white/5'
+                      }`}
+                    >
+                      <Shield
+                        className={`w-5 h-5 mb-2 ${
+                          role === 'parent' ? 'text-[#2563EB] dark:text-[#FBBF24]' : 'text-slate-500'
+                        }`}
+                      />
+                      <div className="text-sm font-bold text-[#111827] dark:text-white">Parent</div>
+                      <div className="text-[11px] text-[#6B7280] dark:text-slate-400 mt-0.5">
+                        Requires access code
+                      </div>
+                    </button>
                   </div>
+
+                  {role === 'student' && (
+                    <div className="grid grid-cols-2 gap-3 pt-1">
+                      <div>
+                        <label htmlFor="signup-grade" className="block text-[11px] font-semibold mb-1 text-[#4B5563] dark:text-slate-300">
+                          Class / Grade Band
+                        </label>
+                        <select
+                          id="signup-grade"
+                          value={selectedGrade}
+                          onChange={(e) => setSelectedGrade(e.target.value as GradeBand)}
+                          className="w-full text-xs rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-2.5 py-2"
+                        >
+                          <option value="1-5">Classes 1–5</option>
+                          <option value="6-8">Classes 6–8 (BLE)</option>
+                          <option value="9-10">Classes 9–10 (SEE)</option>
+                          <option value="11-12">Classes 11–12 (NEB)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="signup-lang" className="block text-[11px] font-semibold mb-1 text-[#4B5563] dark:text-slate-300">
+                          Preferred Language
+                        </label>
+                        <select
+                          id="signup-lang"
+                          value={preferredLang}
+                          onChange={(e) => setPreferredLang(e.target.value as LanguagePref)}
+                          className="w-full text-xs rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-2.5 py-2"
+                        >
+                          <option value="both">English + Nepali</option>
+                          <option value="en">English</option>
+                          <option value="ne">Nepali</option>
+                        </select>
+                      </div>
+                    </div>
+                  )}
+
+                  {role === 'parent' && (
+                    <div className="space-y-2 rounded-xl bg-[#F8F9FA] dark:bg-[#0B1021] border border-slate-200 dark:border-white/10 p-3.5">
+                      <label
+                        htmlFor="child-link-code"
+                        className="flex items-center gap-1.5 text-xs font-semibold text-[#111827] dark:text-white"
+                      >
+                        <KeyRound className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#FBBF24]" />
+                        Child&apos;s link code (optional now)
+                      </label>
+                      <input
+                        id="child-link-code"
+                        type="text"
+                        autoComplete="off"
+                        maxLength={8}
+                        value={childLinkCode}
+                        onChange={(e) => setChildLinkCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                        placeholder="e.g. A7K9P2"
+                        className="w-full text-sm font-mono tracking-widest uppercase rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#131A33] px-3 py-2"
+                      />
+                      <p className="text-[11px] text-[#6B7280] dark:text-slate-400">
+                        {!parentSignupEnabled
+                          ? 'Parent registration is currently paused by the administrator.'
+                          : 'Your child can create this 6-character code inside Student Settings. You can also enter it later in your Parent Portal. Progress is shared only after your child approves your request.'}
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
 
               <button
                 type="button"
-                disabled={Boolean(loading)}
+                disabled={Boolean(loading) || (path === '/signup' && role === 'parent' && !parentSignupEnabled)}
                 onClick={() => void handleGoogle()}
                 className="w-full py-2.5 px-4 rounded-lg border border-slate-300 dark:border-white/20 bg-white dark:bg-[#0B1021] hover:bg-slate-50 dark:hover:bg-white/5 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
               >
@@ -376,40 +574,42 @@ export function AuthPages({
               <form onSubmit={(e) => void (path === '/signup' ? handleSignup(e) : handleLogin(e))} className="space-y-3.5">
                 {path === '/signup' && (
                   <div>
-                    <FieldLabel htmlFor="auth-name">Full name</FieldLabel>
-                    <Input
+                    <label htmlFor="auth-name" className="block text-xs font-semibold mb-1">Full name</label>
+                    <input
                       id="auth-name"
                       type="text"
                       required
                       maxLength={80}
                       value={name}
                       onChange={(e) => setName(e.target.value)}
+                      className="w-full text-sm rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-3.5 py-2.5"
                     />
                   </div>
                 )}
 
                 <div>
-                  <FieldLabel htmlFor="auth-email">Email address</FieldLabel>
-                  <Input
+                  <label htmlFor="auth-email" className="block text-xs font-semibold mb-1">Email address</label>
+                  <input
                     id="auth-email"
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
+                    className="w-full text-sm rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-3.5 py-2.5"
                   />
                 </div>
 
                 <div>
-                  <FieldLabel htmlFor="auth-password">Password</FieldLabel>
+                  <label htmlFor="auth-password" className="block text-xs font-semibold mb-1">Password</label>
                   <div className="relative">
-                    <Input
+                    <input
                       id="auth-password"
                       type={showPassword ? 'text' : 'password'}
                       required
                       minLength={6}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="pr-10"
+                      className="w-full text-sm rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-3.5 py-2.5 pr-10"
                     />
                     <button
                       type="button"
@@ -424,35 +624,44 @@ export function AuthPages({
 
                 {path === '/signup' && (
                   <div>
-                    <FieldLabel htmlFor="auth-confirm">Confirm password</FieldLabel>
-                    <Input
+                    <label htmlFor="auth-confirm" className="block text-xs font-semibold mb-1">Confirm password</label>
+                    <input
                       id="auth-confirm"
                       type="password"
                       required
                       minLength={6}
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
+                      className="w-full text-sm rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-3.5 py-2.5"
                     />
                   </div>
                 )}
 
-                {error && <NoticeBanner tone="danger">{error}</NoticeBanner>}
-                {notice && <NoticeBanner tone="success">{notice}</NoticeBanner>}
+                {error && (
+                  <div role="alert" className="rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-500/30 p-3 text-xs text-red-700 dark:text-red-300">
+                    {error}
+                  </div>
+                )}
 
-                <Button
+                {notice && (
+                  <div role="status" className="rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-500/30 p-3 text-xs text-emerald-800 dark:text-emerald-200">
+                    {notice}
+                  </div>
+                )}
+
+                <button
                   type="submit"
-                  variant="primary"
-                  size="lg"
-                  loading={loading === 'login' || loading === 'signup'}
-                  disabled={Boolean(loading)}
-                  className="w-full"
+                  disabled={Boolean(loading) || (path === '/signup' && role === 'parent' && !parentSignupEnabled)}
+                  className="w-full py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] dark:bg-[#FBBF24] dark:hover:bg-[#F59E0B] text-white dark:text-[#0B1021] text-sm font-semibold cursor-pointer disabled:opacity-60"
                 >
                   {loading === 'login' || loading === 'signup'
                     ? 'Please wait…'
                     : path === '/signup'
-                      ? 'Create Account'
+                      ? role === 'parent'
+                        ? 'Create Parent Account'
+                        : 'Create Student Account'
                       : 'Sign In'}
-                </Button>
+                </button>
               </form>
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B7280] dark:text-slate-400">
@@ -471,20 +680,6 @@ export function AuthPages({
                   </button>
                 )}
               </div>
-
-              {nextQuery && (
-                <p className="text-[11px] text-center text-[#6B7280] dark:text-slate-400">
-                  After signing in, you’ll continue to <span className="font-mono text-[#111827] dark:text-slate-200">{nextQuery}</span>.
-                </p>
-              )}
-
-              <button
-                type="button"
-                onClick={() => onNavigate('/features')}
-                className="w-full py-2 rounded-lg text-xs font-medium text-[#6B7280] dark:text-slate-400 hover:text-[#111827] dark:hover:text-white border border-dashed border-slate-300 dark:border-white/15 cursor-pointer"
-              >
-                Preview Study Sathi features first
-              </button>
             </>
           )}
 
@@ -493,7 +688,7 @@ export function AuthPages({
               <div className="space-y-1">
                 <h1 className="font-display text-2xl font-bold tracking-tight">Recover password</h1>
                 <p className="text-xs text-[#6B7280] dark:text-slate-400">
-                  We’ll send a real Firebase password reset link to your email address.
+                  We’ll send a Firebase password reset link to your email address.
                 </p>
               </div>
               <div>
@@ -581,7 +776,7 @@ export function AuthPages({
                 <h1 className="font-display text-2xl font-bold tracking-tight">Verify your email</h1>
               </div>
               <p className="text-xs leading-relaxed text-[#6B7280] dark:text-slate-400">
-                Cloud sync, parent-student linking, and teacher classes require a verified email address.
+                Cloud sync and saved history require a verified email address.
                 {currentUser?.email ? ` Sent to ${currentUser.email}.` : ''}
               </p>
 
@@ -626,7 +821,7 @@ export function AuthPages({
               </button>
             </div>
           )}
-        </SurfaceCard>
+        </div>
       </main>
     </div>
   );

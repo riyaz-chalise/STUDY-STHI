@@ -157,6 +157,64 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "displayName", "district", "gradeBand", "score", "xp", "updatedAt"]
+    },
+    "SavedContent": {
+      "title": "SavedContent",
+      "description": "Saved AI Learning Studio artifact (notes, flashcards, flowchart, mind map, summary).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "contentType": { "type": "string", "maxLength": 40 },
+        "title": { "type": "string", "maxLength": 200 },
+        "subject": { "type": "string", "maxLength": 80 },
+        "topic": { "type": "string", "maxLength": 180 },
+        "classLevel": { "type": "string", "maxLength": 40 },
+        "language": { "type": "string", "maxLength": 10 },
+        "level": { "type": "string", "maxLength": 30 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "payloadJson": { "type": "string", "maxLength": 120000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "contentType", "title", "subject", "topic", "payloadJson", "createdAt"]
+    },
+    "TutorThread": {
+      "title": "TutorThread",
+      "description": "Saved AI Tutor multi-turn conversation thread.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "subject": { "type": "string", "maxLength": 80 },
+        "classLevel": { "type": "string", "maxLength": 40 },
+        "chapter": { "type": "string", "maxLength": 120 },
+        "language": { "type": "string", "maxLength": 10 },
+        "hintFirst": { "type": "boolean" },
+        "messagesJson": { "type": "string", "maxLength": 150000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "messagesJson", "createdAt", "updatedAt"]
+    },
+    "MockAttempt": {
+      "title": "MockAttempt",
+      "description": "Saved AI Mock Test attempt and evaluated score report.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "subject": { "type": "string", "maxLength": 80 },
+        "topic": { "type": "string", "maxLength": 180 },
+        "classLevel": { "type": "string", "maxLength": 40 },
+        "difficulty": { "type": "string", "maxLength": 30 },
+        "percentage": { "type": "number" },
+        "totalAwarded": { "type": "number" },
+        "totalMax": { "type": "number" },
+        "weakTopicsJson": { "type": "string", "maxLength": 20000 },
+        "payloadJson": { "type": "string", "maxLength": 120000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "subject", "topic", "percentage", "totalAwarded", "totalMax", "payloadJson", "createdAt"]
     }
   },
   "firestore": {
@@ -179,6 +237,18 @@
     "/users/{userId}/tasks/{taskId}": {
       "schema": { "$ref": "#/entities/StudyTask" },
       "description": "Per-user study calendar and planner tasks."
+    },
+    "/users/{userId}/savedContent/{itemId}": {
+      "schema": { "$ref": "#/entities/SavedContent" },
+      "description": "Per-user saved AI Learning Studio items."
+    },
+    "/users/{userId}/tutorThreads/{threadId}": {
+      "schema": { "$ref": "#/entities/TutorThread" },
+      "description": "Per-user AI Tutor conversation threads."
+    },
+    "/users/{userId}/mockAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/MockAttempt" },
+      "description": "Per-user AI Mock Test attempts and evaluation reports."
     },
     "/linkCodes/{code}": {
       "schema": { "$ref": "#/entities/LinkCode" },

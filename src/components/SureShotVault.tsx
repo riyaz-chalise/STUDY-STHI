@@ -246,18 +246,21 @@ export function SureShotVault({
   const doneCount = gradeItems.filter((i) => practicedIds.includes(i.id)).length;
 
   return (
-    <section id="sureshot" className="w-full space-y-6">
-      <div className="w-full space-y-6">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+    <section
+      id="sureshot"
+      className="py-14 sm:py-20 px-4 sm:px-6 border-t border-slate-200/80 dark:border-white/10"
+    >
+      <div className="max-w-[1200px] mx-auto space-y-6">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
           <div className="flex items-start gap-4">
             <Mascot id="coach" size="sm" reaction={doneCount === gradeItems.length ? 'happy' : 'idle'} />
             <div>
-              <p className="text-xs font-medium text-[#2563EB] dark:text-[#FBBF24] mb-1">
+              <p className="text-xs font-medium text-[#4B5563] dark:text-slate-400 mb-1">
                 High-yield board exam bank · {doneCount} / {gradeItems.length} practiced in Class {gradeBand}
               </p>
-              <h1 className="font-display text-2xl sm:text-[1.75rem] font-bold tracking-[-0.025em] text-[#111827] dark:text-white [text-wrap:balance]">
+              <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-[#111827] dark:text-white [text-wrap:balance]">
                 Sure-Shot Exam Questions
-              </h1>
+              </h2>
             </div>
           </div>
 

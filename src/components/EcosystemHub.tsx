@@ -88,7 +88,7 @@ export function EcosystemHub({
       : leaders.filter((l) => l.district === district);
 
   const activeExam = BS_EXAM_DATES.find((e) => e.id === selectedExamId) ?? BS_EXAM_DATES[2];
-  const homeworkLink = `https://studysathi.pages.dev/?grade=${gradeBand}&topic=${encodeURIComponent(schoolTopic)}`;
+  const homeworkLink = `https://gyanzy.pages.dev/?grade=${gradeBand}&topic=${encodeURIComponent(schoolTopic)}`;
 
   async function handleGeneratePlan() {
     setPlanLoading(true);

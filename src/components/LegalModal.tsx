@@ -25,7 +25,7 @@ export function LegalModal({ open, tab, onChangeTab, onClose }: LegalModalProps)
         <div className="flex items-start justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#059669] dark:text-[#10B981]">
-              <ShieldCheck className="w-4 h-4" /> Study Sathi Trust &amp; Policies
+              <ShieldCheck className="w-4 h-4" /> Gyanzy Trust &amp; Policies
             </div>
             <h3
               id="legal-modal-title"
@@ -72,16 +72,16 @@ export function LegalModal({ open, tab, onChangeTab, onClose }: LegalModalProps)
         {tab === 'privacy' ? (
           <div className="space-y-3 text-xs sm:text-sm text-[#374151] dark:text-slate-200 leading-relaxed">
             <p className="text-xs text-[#6B7280] dark:text-slate-400">
-              Last updated: December 31, 2026 · Official site: https://studysathi.pages.dev
+              Last updated: December 31, 2026 · Official site: https://gyanzy.pages.dev
             </p>
             <p>
-              <strong>Student-First Privacy:</strong> Study Sathi collects only the minimum data needed to run tutoring, progress sync, and manual eSewa verification. We do not sell personal data or display third-party ads to students.
+              <strong>Student-First Privacy:</strong> Gyanzy collects only the minimum data needed to run tutoring, progress sync, and manual eSewa verification. We do not sell personal data or display third-party ads to students.
             </p>
             <p>
               <strong>What We Store:</strong> Guest study progress (XP, streaks, Focus Lock schedule, and theme) stays in your browser&apos;s local storage. If you choose to sign in via Firebase Authentication (Google, Facebook, or Email), your profile and learning settings sync privately to Cloud Firestore protected by owner-only access rules.
             </p>
             <p>
-              <strong>AI Study Queries:</strong> Questions and textbook photos sent to Study Sathi&apos;s AI endpoints are processed server-side with `store: false` and are never exposed to other users. Avoid uploading IDs, phone numbers, or sensitive personal photos.
+              <strong>AI Study Queries:</strong> Questions and textbook photos sent to Gyanzy&apos;s AI endpoints are processed server-side with `store: false` and are never exposed to other users. Avoid uploading IDs, phone numbers, or sensitive personal photos.
             </p>
             <p>
               <strong>Manual eSewa Verification:</strong> If you submit an eSewa QR payment proof, we store your email, selected plan, amount, unique transaction code, and optional receipt screenshot strictly for manual verification. Screenshots are accessible only to the password-protected admin view.
@@ -106,16 +106,16 @@ export function LegalModal({ open, tab, onChangeTab, onClose }: LegalModalProps)
         ) : (
           <div className="space-y-3 text-xs sm:text-sm text-[#374151] dark:text-slate-200 leading-relaxed">
             <p className="text-xs text-[#6B7280] dark:text-slate-400">
-              Last updated: December 31, 2026 · Official site: https://studysathi.pages.dev
+              Last updated: December 31, 2026 · Official site: https://gyanzy.pages.dev
             </p>
             <p>
-              <strong>Educational Use:</strong> Study Sathi provides hint-first tutoring, practice quizzes, and study planning aligned with Nepal CDC, BLE, SEE, and NEB topics. AI outputs may occasionally contain mistakes and should complement—not replace—teachers, textbooks, and official exam notices.
+              <strong>Educational Use:</strong> Gyanzy provides hint-first tutoring, practice quizzes, and study planning aligned with Nepal CDC, BLE, SEE, and NEB topics. AI outputs may occasionally contain mistakes and should complement—not replace—teachers, textbooks, and official exam notices.
             </p>
             <p>
-              <strong>Academic Integrity:</strong> Students agree to use Study Sathi to learn and practice honestly rather than to cheat on exams or graded assessments.
+              <strong>Academic Integrity:</strong> Students agree to use Gyanzy to learn and practice honestly rather than to cheat on exams or graded assessments.
             </p>
             <p>
-              <strong>Free Trial &amp; Paid Plans:</strong> New learners can start the 30-day free experience with no payment card required. Manual eSewa QR upgrades unlock Pro once the submitted transaction code is verified by the Study Sathi team. Reusing duplicate transaction codes is blocked automatically.
+              <strong>Free Trial &amp; Paid Plans:</strong> New learners can start the 30-day free experience with no payment card required. Manual eSewa QR upgrades unlock Pro once the submitted transaction code is verified by the Gyanzy team. Reusing duplicate transaction codes is blocked automatically.
             </p>
             <p>
               <strong>Support &amp; Contact:</strong> Questions, billing inquiries, or feedback can be sent to WhatsApp{' '}

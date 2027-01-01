@@ -48,10 +48,10 @@ const SOCIAL_REELS: SocialReel[] = [
     hookLine: 'Something smarter is coming soon.',
     mp4Src: '/reels/study-sathi-launching-soon-reel.mp4',
     posterSrc: '/reels/study-sathi-launching-soon-reel.jpg',
-    downloadName: 'study-sathi-launching-soon-reel.mp4',
+    downloadName: 'gyanzy-launching-soon-reel.mp4',
     caption: `Something smarter is coming to Nepal.
 
-Meet Study Sathi — the hint-first AI study companion parents actually trust.
+Meet Gyanzy — the hint-first AI study companion parents actually trust.
 • Step-by-step EN & Nepali hints (zero copy-paste cheating)
 • SEE & NEB rubric answer grading
 • Evening Focus Lock (7–9 PM)
@@ -60,7 +60,7 @@ Meet Study Sathi — the hint-first AI study companion parents actually trust.
 Classes 1–12 · Launching Soon.
 Save this Reel & follow for early access!
 
-#StudySathi #LaunchingSoon #NepalEdTech #SEE2083 #NEB #BLE #NepaliStudents #StudyReels`,
+#Gyanzy #LaunchingSoon #NepalEdTech #SEE2083 #NEB #BLE #NepaliStudents #StudyReels`,
     beats: ['Aperture Hook', 'Felt Mascot Duo', '4-Feature Stack', 'Brand Reveal', 'Waitlist CTA'],
   },
   {
@@ -73,14 +73,14 @@ Save this Reel & follow for early access!
     hookLine: '10:42 PM. Still stuck on SEE Math?',
     mp4Src: '/reels/study-sathi-homework-hook-reel.mp4',
     posterSrc: '/reels/study-sathi-homework-hook-reel.jpg',
-    downloadName: 'study-sathi-homework-hook-reel.mp4',
+    downloadName: 'gyanzy-homework-hook-reel.mp4',
     caption: `10:42 PM. Still stuck on SEE Math?
 
-Copying raw answers fails board exams. Study Sathi guides your child with calm step-by-step hints and checks handwritten sheets with real SEE/NEB rubrics—saving every mistake into their vault.
+Copying raw answers fails board exams. Gyanzy guides your child with calm step-by-step hints and checks handwritten sheets with real SEE/NEB rubrics—saving every mistake into their vault.
 
-No more homework fights. Try 30 days free at studysathi.np.
+No more homework fights. Try 30 days free at gyanzy.pages.dev.
 
-#StudySathi #SEEPrep #HomeworkHelp #MathNepal #ParentApproved #NEBExams #EdTechNepal`,
+#Gyanzy #SEEPrep #HomeworkHelp #MathNepal #ParentApproved #NEBExams #EdTechNepal`,
     beats: ['10:42 PM Hook', 'Copy Strikeout', 'Hint-First Steps', '3.5/4 Rubric Ring', '30-Day Free CTA'],
   },
   {
@@ -93,17 +93,17 @@ No more homework fights. Try 30 days free at studysathi.np.
     hookLine: "They say they're studying... are they really?",
     mp4Src: '/reels/study-sathi-parent-hook-reel.mp4',
     posterSrc: '/reels/study-sathi-parent-hook-reel.jpg',
-    downloadName: 'study-sathi-parent-hook-reel.mp4',
+    downloadName: 'gyanzy-parent-hook-reel.mp4',
     caption: `They say they're studying... are they really?
 
-Turn 7–9 PM into real focus with Study Sathi:
+Turn 7–9 PM into real focus with Gyanzy:
 • Focus Lock blocks YouTube, TikTok & games with a parent PIN
 • Live chapter mastery heatmap (Math, Science, English, Nepali)
 • Friday 6 PM WhatsApp proof report delivered automatically
 
 NPR 299/mo vs. NPR 5,000+ home tuition. eSewa & Khalti ready.
 
-#StudySathi #NepaliParents #FocusLock #SEE #NEB #SmartParenting #NepalEducation`,
+#Gyanzy #NepaliParents #FocusLock #SEE #NEB #SmartParenting #NepalEducation`,
     beats: ['Distraction Hook', 'Focus Lock Shield', 'Mastery Heatmap', 'WhatsApp Report', 'NPR 299 Value'],
   },
 ];
@@ -398,7 +398,7 @@ export function AdVideoStudio() {
               <span>Audio Included</span>
             </div>
             <h2 className="font-display font-bold tracking-[-0.03em] text-[clamp(1.85rem,3.6vw,2.75rem)] leading-[1.1] text-[#111827] dark:text-white [text-wrap:balance]">
-              3 Ready-to-Post Study Sathi Reels
+              3 Ready-to-Post Gyanzy Reels
             </h2>
             <p className="mt-2.5 text-sm sm:text-base text-[#4B5563] dark:text-slate-300 leading-relaxed">
               Rendered in full 9:16 vertical H.264/AAC MP4 format with smooth transitions and synthesized music—ready to upload directly to Instagram Reels, TikTok, Facebook Reels, and YouTube Shorts.

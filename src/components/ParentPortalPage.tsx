@@ -2,10 +2,8 @@ import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
-  ClipboardCheck,
-  Clock,
   Link2,
-  LogOut,
+  Loader2,
   Moon,
   ShieldCheck,
   Sun,
@@ -21,19 +19,6 @@ import {
   requestParentStudentLink,
 } from '../lib/firebase';
 import { ThemeMode } from '../types/study';
-import {
-  BrandMark,
-  Button,
-  EmptyState,
-  FieldLabel,
-  Input,
-  LoadingBlock,
-  NoticeBanner,
-  PageHeader,
-  SectionHeader,
-  StatCard,
-  SurfaceCard,
-} from './ui/DesignSystem';
 
 interface ParentPortalPageProps {
   user: User | null;
@@ -41,7 +26,6 @@ interface ParentPortalPageProps {
   onToggleTheme: () => void;
   onNavigate: (path: string) => void;
   onOpenPlans: () => void;
-  onSignOut?: () => void;
 }
 
 export function ParentPortalPage({
@@ -50,7 +34,6 @@ export function ParentPortalPage({
   onToggleTheme,
   onNavigate,
   onOpenPlans,
-  onSignOut,
 }: ParentPortalPageProps) {
   const [studentCode, setStudentCode] = useState('');
   const [links, setLinks] = useState<LinkRecord[]>([]);
@@ -125,209 +108,171 @@ export function ParentPortalPage({
   const pendingLinks = links.filter((l) => l.status === 'pending' || l.status === 'rejected');
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--ss-canvas)] text-[var(--ss-ink)]">
-      <header className="sticky top-0 z-30 h-16 bg-white/95 dark:bg-[#0F162C]/95 backdrop-blur border-b border-slate-200 dark:border-white/10">
-        <div className="max-w-6xl h-full mx-auto px-4 sm:px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <a
-              href="/"
-              onClick={(e) => {
-                e.preventDefault();
-                onNavigate('/');
-              }}
-              className="shrink-0"
-            >
-              <BrandMark size="sm" subtitle="Parent Portal" />
-            </a>
-            <span aria-hidden="true" className="hidden sm:inline text-slate-300 dark:text-slate-600">
-              /
-            </span>
-            <button
-              type="button"
-              onClick={() => onNavigate('/')}
-              className="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-[#6B7280] dark:text-slate-400 hover:text-[#111827] dark:hover:text-white cursor-pointer"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" /> Public Site
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {user?.email && (
-              <span className="hidden md:inline text-xs text-[#6B7280] dark:text-slate-400 max-w-[180px] truncate">
-                {user.email}
-              </span>
-            )}
-            <Button variant="primary" size="sm" onClick={onOpenPlans}>
-              Plans &amp; eSewa
-            </Button>
-            {user && onSignOut && (
-              <Button variant="secondary" size="sm" onClick={onSignOut} aria-label="Sign out">
-                <LogOut className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Sign Out</span>
-              </Button>
-            )}
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              aria-label="Toggle color theme"
-              className="w-9 h-9 rounded-[10px] border border-slate-200 dark:border-white/15 bg-white dark:bg-[#131A33] inline-flex items-center justify-center cursor-pointer"
-            >
-              {theme === 'night' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
-          </div>
+    <div className="min-h-screen flex flex-col bg-[#F8F9FA] dark:bg-[#0B1021] text-[#111827] dark:text-[#F8FAFC]">
+      <header className="sticky top-0 z-30 h-16 bg-white/95 dark:bg-[#0F162C]/95 backdrop-blur border-b border-slate-200 dark:border-white/10 px-4 sm:px-6 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <button type="button" onClick={() => onNavigate('/')} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6B7280] dark:text-slate-400 hover:text-[#111827] dark:hover:text-white cursor-pointer">
+            <ArrowLeft className="w-4 h-4" /> Home
+          </button>
+          <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">/</span>
+          <span className="font-display font-bold truncate">Parent Portal</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={onOpenPlans} className="px-3.5 py-2 rounded-lg bg-[#2563EB] dark:bg-[#FBBF24] text-white dark:text-[#0B1021] text-xs font-semibold cursor-pointer whitespace-nowrap">
+            Plans &amp; eSewa
+          </button>
+          <button type="button" onClick={onToggleTheme} aria-label="Toggle color theme" className="w-9 h-9 rounded-lg border border-slate-200 dark:border-white/15 inline-flex items-center justify-center cursor-pointer">
+            {theme === 'night' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
-        <PageHeader
-          eyebrow="Family Visibility"
-          title="Parent Dashboard"
-          description="View only real progress from student accounts that have explicitly approved your link request."
-        />
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+        <div>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">Parent Dashboard</h1>
+          <p className="text-sm text-[#6B7280] dark:text-slate-400 mt-1">
+            View only real progress from student accounts that have explicitly approved your link request.
+          </p>
+        </div>
 
-        <NoticeBanner tone="warning" title="Privacy & device note">
-          Parents cannot browse arbitrary students. Phone-level app blocking (YouTube, TikTok, or games) cannot run inside a web browser and requires a separate native Android application.
-        </NoticeBanner>
+        <div className="rounded-xl bg-amber-50 dark:bg-[#2B2110] border border-amber-200 dark:border-amber-500/30 p-4 text-xs text-amber-900 dark:text-amber-100 leading-relaxed">
+          <strong>Privacy &amp; device note:</strong> Parents cannot browse arbitrary students. Phone-level app blocking (YouTube/TikTok/games) cannot run inside a web browser and requires a separate native Android app.
+        </div>
 
         {!user ? (
-          <SurfaceCard padding="lg" className="text-center space-y-4">
-            <div className="w-11 h-11 rounded-xl bg-[#EFF6FF] dark:bg-[#1E294D] text-[#2563EB] dark:text-[#FBBF24] mx-auto flex items-center justify-center">
-              <ShieldCheck className="w-6 h-6" />
-            </div>
+          <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-10 text-center space-y-4">
+            <ShieldCheck className="w-8 h-8 mx-auto text-[#2563EB] dark:text-[#FBBF24]" />
             <h2 className="font-display text-lg font-bold">Sign in to link a student account</h2>
             <p className="text-xs text-[#6B7280] dark:text-slate-400 max-w-md mx-auto">
               Authorized parent access requires a verified Firebase account so Firestore rules can protect student privacy.
             </p>
-            <div className="flex flex-wrap justify-center gap-3">
-              <Button variant="primary" size="lg" onClick={() => onNavigate('/login')}>
-                Sign In
-              </Button>
-              <Button variant="secondary" size="lg" onClick={() => onNavigate('/signup')}>
-                Create Parent Account
-              </Button>
+            <div className="flex justify-center gap-3">
+              <button type="button" onClick={() => onNavigate('/login')} className="px-5 py-2.5 rounded-lg bg-[#2563EB] dark:bg-[#FBBF24] text-white dark:text-[#0B1021] text-sm font-semibold cursor-pointer">Sign In</button>
+              <button type="button" onClick={() => onNavigate('/signup')} className="px-5 py-2.5 rounded-lg border border-slate-300 dark:border-white/20 text-sm font-semibold cursor-pointer">Create Parent Account</button>
             </div>
-          </SurfaceCard>
+          </div>
         ) : !user.emailVerified ? (
-          <SurfaceCard padding="lg" className="text-center space-y-3">
+          <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-8 text-center space-y-3">
             <h2 className="font-display text-lg font-bold">Verify your email to continue</h2>
-            <p className="text-xs text-[#6B7280] dark:text-slate-400 max-w-md mx-auto">
+            <p className="text-xs text-[#6B7280] dark:text-slate-400">
               Firestore rules require a verified email before requesting or reading linked student progress.
             </p>
-            <div className="pt-1 flex justify-center">
-              <Button variant="primary" onClick={() => onNavigate('/verify-email')}>
-                Go to Verification Page
-              </Button>
-            </div>
-          </SurfaceCard>
+            <button type="button" onClick={() => onNavigate('/verify-email')} className="px-4 py-2 rounded-lg bg-[#2563EB] dark:bg-[#FBBF24] text-white dark:text-[#0B1021] text-xs font-semibold cursor-pointer">
+              Go to Verification Page
+            </button>
+          </div>
         ) : (
           <>
-            <SurfaceCard padding="md" className="space-y-4">
-              <SectionHeader
-                icon={Link2}
-                title="Link a Student Account"
-                description="Ask the student to open Student App → Settings → Parent Account Linking and share their 6-character code."
-              />
-              <form onSubmit={(e) => void handleRequestLink(e)} className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
-                <div className="flex-1">
-                  <FieldLabel htmlFor="parent-student-code">Student link code</FieldLabel>
-                  <Input
-                    id="parent-student-code"
-                    type="text"
-                    required
-                    maxLength={8}
-                    value={studentCode}
-                    onChange={(e) => setStudentCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-                    placeholder="Enter 6-character code"
-                    className="font-mono uppercase tracking-wider"
-                  />
-                </div>
-                <Button type="submit" variant="primary" size="lg" loading={busyLink}>
+            {/* Link student form */}
+            <form onSubmit={(e) => void handleRequestLink(e)} className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-6 space-y-3">
+              <h2 className="font-display text-base font-bold inline-flex items-center gap-2">
+                <Link2 className="w-4 h-4 text-[#2563EB] dark:text-[#FBBF24]" />
+                Link a Student Account
+              </h2>
+              <p className="text-xs text-[#6B7280] dark:text-slate-400">
+                Ask the student to open <strong>Student App → Settings → Parent Account Linking</strong> and share their 6-character code.
+              </p>
+              <div className="flex flex-col sm:flex-row gap-3">
+                <input
+                  type="text"
+                  required
+                  maxLength={8}
+                  value={studentCode}
+                  onChange={(e) => setStudentCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                  placeholder="Enter 6-character code"
+                  className="flex-1 text-sm font-mono uppercase rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] px-3.5 py-2.5"
+                />
+                <button type="submit" disabled={busyLink} className="px-5 py-2.5 rounded-lg bg-[#111827] dark:bg-[#FBBF24] text-white dark:text-[#0B1021] text-xs font-semibold cursor-pointer disabled:opacity-60">
                   {busyLink ? 'Sending…' : 'Send Link Request'}
-                </Button>
-              </form>
-              {error && <NoticeBanner tone="danger">{error}</NoticeBanner>}
+                </button>
+              </div>
+              {error && <div className="text-xs text-red-600 dark:text-red-400">{error}</div>}
               {notice && (
-                <NoticeBanner tone="success">
-                  <span className="inline-flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    {notice}
-                  </span>
-                </NoticeBanner>
+                <div className="text-xs text-[#059669] dark:text-[#10B981] inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" /> {notice}
+                </div>
               )}
-            </SurfaceCard>
+            </form>
 
             {loading ? (
-              <LoadingBlock label="Loading authorized links…" />
+              <div className="p-8 text-center text-xs text-[#6B7280] flex items-center justify-center gap-2">
+                <Loader2 className="w-4 h-4 animate-spin" /> Loading authorized links…
+              </div>
             ) : approvedLinks.length === 0 ? (
-              <EmptyState
-                icon={Users}
-                title="No approved students linked yet"
-                description="Real progress reports appear here only after a student approves your link request in their settings."
-              />
+              <div className="rounded-2xl border border-dashed border-slate-300 dark:border-white/15 p-10 text-center space-y-2">
+                <Users className="w-6 h-6 mx-auto text-[#9CA3AF]" />
+                <div className="text-sm font-semibold">No approved students linked yet</div>
+                <p className="text-xs text-[#6B7280] dark:text-slate-400">
+                  Real progress reports appear here only after a student approves your link request.
+                </p>
+              </div>
             ) : (
               <div className="space-y-6">
                 <div className="flex flex-wrap gap-2">
                   {approvedLinks.map((l) => (
-                    <Button
+                    <button
                       key={l.id}
-                      variant={selectedStudentId === l.studentId ? 'primary' : 'secondary'}
-                      size="sm"
+                      type="button"
                       onClick={() => setSelectedStudentId(l.studentId)}
+                      className={`px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
+                        selectedStudentId === l.studentId
+                          ? 'bg-[#2563EB] dark:bg-[#FBBF24] text-white dark:text-[#0B1021]'
+                          : 'bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/15'
+                      }`}
                     >
                       {l.studentName || 'Student'} · Class {l.gradeBand || '—'}
-                    </Button>
+                    </button>
                   ))}
                 </div>
 
                 {studentData?.profile && (
                   <div className="space-y-6">
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                      <StatCard label="Class Band" value={String(studentData.profile.gradeBand || '—')} />
-                      <StatCard label="XP Earned" value={Number(studentData.profile.xp ?? 0).toLocaleString()} />
-                      <StatCard label="Quizzes Completed" value={Number(studentData.profile.completedQuizzes ?? 0)} />
-                      <StatCard label="Doubts Solved" value={Number(studentData.profile.doubtsSolved ?? 0)} />
+                      {[
+                        ['Class Band', String(studentData.profile.gradeBand || '—')],
+                        ['XP Earned', String(studentData.profile.xp ?? 0)],
+                        ['Quizzes Completed', String(studentData.profile.completedQuizzes ?? 0)],
+                        ['Doubts Solved', String(studentData.profile.doubtsSolved ?? 0)],
+                      ].map(([label, val]) => (
+                        <div key={label} className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-5">
+                          <div className="text-xs text-[#6B7280] dark:text-slate-400">{label}</div>
+                          <div className="mt-2 font-mono tabular-nums text-2xl font-bold">{val}</div>
+                        </div>
+                      ))}
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <SurfaceCard padding="md" className="space-y-3">
-                        <SectionHeader icon={ClipboardCheck} title="Real Mock Exam Results" />
+                      <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-6 space-y-3">
+                        <h3 className="font-display text-base font-bold">Real Mock Exam Results</h3>
                         {studentData.attempts.length === 0 ? (
-                          <p className="text-xs text-[#6B7280] dark:text-slate-400">
-                            No mock exams completed yet.
-                          </p>
+                          <p className="text-xs text-[#6B7280] dark:text-slate-400">No mock exams completed yet.</p>
                         ) : (
                           <div className="divide-y divide-slate-100 dark:divide-white/5">
                             {studentData.attempts.map((a, i) => (
-                              <div key={String(a.id || i)} className="py-2.5 flex items-center justify-between text-xs gap-2">
-                                <span className="truncate">{String(a.topic || 'Quiz')}</span>
-                                <span className="font-mono tabular-nums font-semibold text-[#111827] dark:text-white shrink-0">
-                                  {String(a.scorePercent ?? 0)}%
-                                </span>
+                              <div key={String(a.id || i)} className="py-2.5 flex items-center justify-between text-xs">
+                                <span>{String(a.topic || 'Quiz')}</span>
+                                <span className="font-mono tabular-nums font-semibold">{String(a.scorePercent ?? 0)}%</span>
                               </div>
                             ))}
                           </div>
                         )}
-                      </SurfaceCard>
+                      </div>
 
-                      <SurfaceCard padding="md" className="space-y-3">
-                        <SectionHeader icon={Clock} title="Completed Focus Sessions" />
+                      <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-6 space-y-3">
+                        <h3 className="font-display text-base font-bold">Completed Focus Sessions</h3>
                         {studentData.sessions.length === 0 ? (
-                          <p className="text-xs text-[#6B7280] dark:text-slate-400">
-                            No focus sessions saved yet.
-                          </p>
+                          <p className="text-xs text-[#6B7280] dark:text-slate-400">No focus sessions saved yet.</p>
                         ) : (
                           <div className="divide-y divide-slate-100 dark:divide-white/5">
                             {studentData.sessions.map((s, i) => (
-                              <div key={String(s.id || i)} className="py-2.5 flex items-center justify-between text-xs gap-2">
-                                <span className="truncate">{String(s.subject || 'Study')}</span>
-                                <span className="font-mono tabular-nums shrink-0">
-                                  {String(s.durationMinutes ?? 0)} min
-                                </span>
+                              <div key={String(s.id || i)} className="py-2.5 flex items-center justify-between text-xs">
+                                <span>{String(s.subject || 'Study')}</span>
+                                <span className="font-mono tabular-nums">{String(s.durationMinutes ?? 0)} min</span>
                               </div>
                             ))}
                           </div>
                         )}
-                      </SurfaceCard>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -335,28 +280,17 @@ export function ParentPortalPage({
             )}
 
             {pendingLinks.length > 0 && (
-              <SurfaceCard padding="md" className="space-y-3">
-                <SectionHeader title="Pending & Other Requests" />
-                <div className="divide-y divide-slate-100 dark:divide-white/5">
-                  {pendingLinks.map((l) => (
-                    <div key={l.id} className="flex items-center justify-between text-xs py-2.5 gap-3">
-                      <span className="min-w-0 truncate">
-                        <strong className="text-[#111827] dark:text-white">{l.studentName || 'Student'}</strong>
-                        <span className="text-[#6B7280] dark:text-slate-400 capitalize"> · {l.status}</span>
-                      </span>
-                      <Button
-                        variant="danger"
-                        size="sm"
-                        onClick={() => {
-                          void deleteParentLink(l.id).then(loadLinks);
-                        }}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" /> Remove
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              </SurfaceCard>
+              <div className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-5 space-y-2">
+                <div className="text-xs font-semibold">Pending / Other Requests</div>
+                {pendingLinks.map((l) => (
+                  <div key={l.id} className="flex items-center justify-between text-xs py-1.5 border-t border-slate-100 dark:border-white/5">
+                    <span>{l.studentName || 'Student'} · Status: {l.status}</span>
+                    <button type="button" onClick={() => { void deleteParentLink(l.id).then(loadLinks); }} className="text-red-500 inline-flex items-center gap-1 cursor-pointer">
+                      <Trash2 className="w-3.5 h-3.5" /> Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
             )}
           </>
         )}

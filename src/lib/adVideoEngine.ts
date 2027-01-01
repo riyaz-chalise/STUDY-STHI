@@ -44,15 +44,15 @@ export const AD_VIDEOS: AdVideoConfig[] = [
     duration: 14,
     accent: '#2563EB',
     accentSecondary: '#FBBF24',
-    summary: 'High-energy teaser introducing Study Sathi, the felt mascot duo, core features, and early access launch.',
+    summary: 'High-energy teaser introducing Gyanzy, the felt mascot duo, core features, and early access launch.',
     hookLine: 'Something smarter is coming to Nepal.',
-    fileName: 'study-sathi-launching-soon.webm',
+    fileName: 'gyanzy-launching-soon.webm',
     ctaLabel: 'Join Early Access',
     scenes: [
       { start: 0, end: 2.6, label: 'Tease', caption: 'Something smarter is coming to Nepal.' },
       { start: 2.6, end: 5.6, label: 'Meet Duo', caption: 'Meet the AI tutor parents actually trust.' },
       { start: 5.6, end: 8.8, label: 'Features', caption: 'Hints, rubric grading, Focus Lock & proof.' },
-      { start: 8.8, end: 11.8, label: 'Reveal', caption: 'Study Sathi brand lockup & mascot reveal.' },
+      { start: 8.8, end: 11.8, label: 'Reveal', caption: 'Gyanzy brand lockup & mascot reveal.' },
       { start: 11.8, end: 14, label: 'CTA', caption: 'Launching soon for Classes 1–12 across Nepal.' },
     ],
   },
@@ -66,14 +66,14 @@ export const AD_VIDEOS: AdVideoConfig[] = [
     accentSecondary: '#10B981',
     summary: 'Pain-to-relief ad contrasting late-night copying with Hint-First AI coaching and board-rubric grading.',
     hookLine: '10:42 PM. Still stuck on SEE Math?',
-    fileName: 'study-sathi-hooked-homework.webm',
+    fileName: 'gyanzy-hooked-homework.webm',
     ctaLabel: 'Try 30 Days Free',
     scenes: [
       { start: 0, end: 2.8, label: 'Hook', caption: '10:42 PM. Still stuck on SEE Math?' },
       { start: 2.8, end: 5.6, label: 'Tension', caption: 'Copying answers fails the board exam.' },
       { start: 5.6, end: 9.2, label: 'Solution', caption: 'Hint-First AI guides every step calmly.' },
       { start: 9.2, end: 12.4, label: 'Proof', caption: 'Board rubric checks + saved Mistake Vault.' },
-      { start: 12.4, end: 15, label: 'CTA', caption: 'Start free for 30 days on Study Sathi.' },
+      { start: 12.4, end: 15, label: 'CTA', caption: 'Start free for 30 days on Gyanzy.' },
     ],
   },
   {
@@ -86,7 +86,7 @@ export const AD_VIDEOS: AdVideoConfig[] = [
     accentSecondary: '#FBBF24',
     summary: 'Scroll-stopping parent hook covering Focus Lock, mastery heatmap, Friday WhatsApp proof, and NPR 299/mo pricing.',
     hookLine: "They say they're studying... are they?",
-    fileName: 'study-sathi-hooked-parent.webm',
+    fileName: 'gyanzy-hooked-parent.webm',
     ctaLabel: 'See Parent Center',
     scenes: [
       { start: 0, end: 2.8, label: 'Hook', caption: "They say they're studying... are they?" },
@@ -150,7 +150,7 @@ function drawCroppedMascot(
   ctx.clip();
 
   if (img && img.complete && img.naturalWidth > 0) {
-    // Crop away the bottom baked-in wordmark so crisp vector "Study Sathi" renders below
+    // Crop away the bottom baked-in wordmark so crisp vector "Gyanzy" renders below
     const sx = img.naturalWidth * 0.04;
     const sy = img.naturalHeight * 0.08;
     const sw = img.naturalWidth * 0.92;
@@ -186,8 +186,8 @@ function drawWordmark(
   ctx.save();
   ctx.font = `800 ${size}px ${DISPLAY_FONT}`;
   ctx.textBaseline = 'middle';
-  const part1 = 'Study ';
-  const part2 = 'Sathi';
+  const part1 = 'Gyan';
+  const part2 = 'zy';
   const w1 = ctx.measureText(part1).width;
   const w2 = ctx.measureText(part2).width;
   const startX = cx - (w1 + w2) / 2;
@@ -291,7 +291,7 @@ function drawSceneCornerBrand(
   ctx.fillStyle = 'rgba(255,255,255,0.92)';
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
-  ctx.fillText('Study Sathi', pad + miniSize + 10, pad + miniSize / 2);
+  ctx.fillText('Gyanzy', pad + miniSize + 10, pad + miniSize / 2);
 
   // Subtle top-right campaign label (plain text, zero pill clutter)
   ctx.font = `500 ${Math.max(12, miniSize * 0.34)}px ${MONO_FONT}`;
@@ -541,7 +541,7 @@ function renderLaunchingSoon(
     ctx.restore();
   }
 
-  // Scene 4: 8.8 - 11.8s | Brand Lockup Reveal — "Study Sathi"
+  // Scene 4: 8.8 - 11.8s | Brand Lockup Reveal — "Gyanzy"
   else if (t < 11.8) {
     const enter = easeOutBack(seg(t, 8.8, 9.6));
     const exit = 1 - seg(t, 11.4, 11.8);
@@ -597,7 +597,7 @@ function renderLaunchingSoon(
 
     ctx.font = `600 ${minDim * (portrait ? 0.033 : 0.026)}px ${MONO_FONT}`;
     ctx.fillStyle = 'rgba(255,255,255,0.72)';
-    ctx.fillText('studysathi.np  ·  Classes 1–12', w / 2, h * (portrait ? 0.74 : 0.81));
+    ctx.fillText('gyanzy.pages.dev  ·  Classes 1–12', w / 2, h * (portrait ? 0.74 : 0.81));
     ctx.restore();
   }
 
@@ -690,7 +690,7 @@ function renderHookedHomework(
 
     drawKineticLine(
       ctx,
-      'Study Sathi teaches the why.',
+      'Gyanzy teaches the why.',
       w / 2,
       portrait ? h * 0.16 : h * 0.18,
       minDim * (portrait ? 0.066 : 0.058),
@@ -822,7 +822,7 @@ function renderHookedHomework(
 
     ctx.font = `600 ${minDim * 0.026}px ${MONO_FONT}`;
     ctx.fillStyle = 'rgba(255,255,255,0.65)';
-    ctx.fillText('studysathi.np  ·  No card required', w / 2, h * (portrait ? 0.69 : 0.85));
+    ctx.fillText('gyanzy.pages.dev  ·  No card required', w / 2, h * (portrait ? 0.69 : 0.85));
     ctx.restore();
   }
 
@@ -1002,7 +1002,7 @@ function renderHookedParent(
     drawCard(ctx, cx + 28, cy + 78, cw - 56, ch - 114, 22, '#DCF8C6', 'rgba(0,0,0,0.06)');
     ctx.fillStyle = '#075E54';
     ctx.font = `800 ${minDim * (portrait ? 0.044 : 0.036)}px ${DISPLAY_FONT}`;
-    ctx.fillText('Study Sathi Weekly Proof ✓✓', cx + 52, cy + 122);
+    ctx.fillText('Gyanzy Weekly Proof ✓✓', cx + 52, cy + 122);
 
     ctx.fillStyle = '#111827';
     ctx.font = `600 ${minDim * (portrait ? 0.035 : 0.029)}px ${BODY_FONT}`;
@@ -1047,7 +1047,7 @@ function renderHookedParent(
 
     ctx.font = `600 ${minDim * 0.026}px ${MONO_FONT}`;
     ctx.fillStyle = 'rgba(255,255,255,0.72)';
-    ctx.fillText('eSewa & Khalti Ready  ·  studysathi.np', w / 2, h * (portrait ? 0.75 : 0.83));
+    ctx.fillText('eSewa & Khalti Ready  ·  gyanzy.pages.dev', w / 2, h * (portrait ? 0.75 : 0.83));
     ctx.restore();
   }
 

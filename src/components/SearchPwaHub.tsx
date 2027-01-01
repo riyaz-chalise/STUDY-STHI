@@ -43,7 +43,7 @@ const VISIBILITY_ITEMS: VisibilityItem[] = [
 
   // AI Search & Answer Engine Visibility
   { id: 'aeo', category: 'ai', title: 'AEO', status: 'Live', detail: 'Direct question-and-answer FAQPage JSON-LD schema covering cost, Focus Lock, CDC/NEB alignment, and Friday WhatsApp reports.' },
-  { id: 'geo', category: 'ai', title: 'GEO', status: 'Live', detail: 'Published /llms.txt structured facts so generative search engines summarize Study Sathi pricing, features, and mission accurately.' },
+  { id: 'geo', category: 'ai', title: 'GEO', status: 'Live', detail: 'Published /llms.txt structured facts so generative search engines summarize Gyanzy pricing, features, and mission accurately.' },
   { id: 'aio', category: 'ai', title: 'AIO', status: 'Live', detail: 'Concise factual summaries, comparison tables (NPR 299–499 vs. home tuition), and explicit curriculum citations for AI Overviews.' },
   { id: 'llmo', category: 'ai', title: 'LLMO', status: 'Live', detail: 'Explicit crawler permissions in robots.txt for OAI-SearchBot, GPTBot, ClaudeBot, PerplexityBot, and Google-Extended.' },
   { id: 'voice', category: 'ai', title: 'Voice Search Optimization', status: 'Ready', detail: 'Natural spoken-style FAQ phrasing (“What is the best study app for SEE in Nepal?”) aligned with mobile voice queries.' },
@@ -51,7 +51,7 @@ const VISIBILITY_ITEMS: VisibilityItem[] = [
   { id: 'ai-cite', category: 'ai', title: 'AI Citation Optimization', status: 'Live', detail: 'Clear quotable numbers: 30-day free trial, NPR 299/399/499 tiers, 50% sibling off, Classes 1–12, 7–9 PM Focus Lock.' },
 
   // Entities, Schema & Indexing
-  { id: 'entity', category: 'indexing', title: 'Entity SEO', status: 'Live', detail: 'Explicit Organization + SoftwareApplication entity binding “Study Sathi” to Nepal CDC/BLE/SEE/NEB education.' },
+  { id: 'entity', category: 'indexing', title: 'Entity SEO', status: 'Live', detail: 'Explicit Organization + SoftwareApplication entity binding “Gyanzy” to Nepal CDC/BLE/SEE/NEB education.' },
   { id: 'kg', category: 'indexing', title: 'Knowledge Graph Optimization', status: 'Ready', detail: 'Consistent @id URIs, official name, category, audience, and regional availability inside Schema.org @graph.' },
   { id: 'schema', category: 'indexing', title: 'Schema Markup', status: 'Live', detail: 'Valid JSON-LD Organization, WebSite, WebApplication, Offer catalog, and FAQPage embedded in index.html.' },
   { id: 'structured', category: 'indexing', title: 'Structured Data', status: 'Live', detail: 'Machine-readable prices in NPR, bilingual inLanguage [en, ne], and EducationalApplication metadata.' },

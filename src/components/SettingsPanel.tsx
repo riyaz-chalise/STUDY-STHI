@@ -308,22 +308,10 @@ export function SettingsPanel({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100 dark:border-white/10">
           <div>
-            <span className="block text-xs font-semibold text-[#374151] dark:text-slate-200 mb-2">Role</span>
-            <div className="grid grid-cols-3 gap-2">
-              {(['student', 'parent', 'teacher'] as AccountRole[]).map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => onChangeRole(r)}
-                  className={`py-2 rounded-lg border text-xs font-semibold capitalize cursor-pointer ${
-                    role === r
-                      ? 'bg-[#EFF6FF] dark:bg-[#1E294D] border-[#2563EB] dark:border-[#FBBF24] text-[#1D4ED8] dark:text-[#FBBF24]'
-                      : 'border-slate-200 dark:border-white/15 text-[#4B5563] dark:text-slate-300'
-                  }`}
-                >
-                  {r}
-                </button>
-              ))}
+            <span className="block text-xs font-semibold text-[#374151] dark:text-slate-200 mb-2">Account Role</span>
+            <div className="px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-white/15 bg-[#F8F9FA] dark:bg-[#0B1021] text-xs font-semibold capitalize text-[#111827] dark:text-white flex items-center justify-between">
+              <span>{role}</span>
+              <span className="font-normal text-[11px] text-[#6B7280] dark:text-slate-400">Locked</span>
             </div>
           </div>
 

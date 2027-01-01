@@ -26,7 +26,6 @@ import {
   XCircle,
 } from 'lucide-react';
 import { ThemeMode } from '../types/study';
-import { BrandMark } from './ui/DesignSystem';
 
 interface AdminStats {
   pendingPayments: number;
@@ -467,7 +466,7 @@ export function AdminDashboardPage({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `study-sathi-payments-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `gyanzy-payments-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -540,7 +539,7 @@ export function AdminDashboardPage({
             className="inline-flex items-center gap-2 text-sm font-semibold text-[#374151] dark:text-slate-200 hover:text-[#111827] dark:hover:text-white cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span className="font-display font-bold tracking-tight">Study Sathi</span>
+            <span className="font-display font-bold tracking-tight">Gyanzy</span>
           </button>
           <button
             type="button"
@@ -643,9 +642,14 @@ export function AdminDashboardPage({
             e.preventDefault();
             onNavigate('/');
           }}
-          className="shrink-0"
+          className="inline-flex items-center gap-2.5 font-display text-base font-extrabold tracking-tight whitespace-nowrap shrink-0"
         >
-          <BrandMark size="sm" subtitle="Admin Console" />
+          <img
+            src="/assets/aistudio/image_5b3e3bce_9112a767.jpg"
+            alt="Gyanzy"
+            className="w-7 h-7 rounded-md bg-white object-contain ring-1 ring-black/10 shrink-0"
+          />
+          <span>Gyanzy</span>
         </a>
         <button
           type="button"

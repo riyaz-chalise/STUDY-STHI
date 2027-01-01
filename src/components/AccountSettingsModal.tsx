@@ -152,7 +152,7 @@ export function AccountSettingsModal({
               id="account-settings-title"
               className="font-display text-2xl font-bold text-[#111827] dark:text-white mt-0.5"
             >
-              {user.displayName || 'Study Sathi Member'}
+              {user.displayName || 'Gyanzy Member'}
             </h3>
             <p className="text-xs text-[#6B7280] dark:text-slate-400 break-all">{user.email}</p>
           </div>

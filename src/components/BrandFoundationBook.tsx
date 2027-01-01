@@ -39,7 +39,7 @@ const BRAND_ITEMS: BrandChecklistItem[] = [
     category: 'strategy',
     title: 'Brand Positioning',
     status: 'Defined',
-    spec: 'For Nepali parents who worry about mindless screen time and expensive tuition, Study Sathi is the anti-cheating AI study companion that turns daily practice into visible exam readiness and weekly WhatsApp proof.',
+    spec: 'For Nepali parents who worry about mindless screen time and expensive tuition, Gyanzy is the anti-cheating AI study companion that turns daily practice into visible exam readiness and weekly WhatsApp proof.',
     proof: 'Category: Parent-Approved Exam Readiness Studio.',
   },
   {
@@ -48,8 +48,8 @@ const BRAND_ITEMS: BrandChecklistItem[] = [
     category: 'strategy',
     title: 'Brand Naming',
     status: 'Locked',
-    spec: '“Study Sathi” blends global clarity (“Study”) with trusted Nepali warmth (“Sathi” = friend and companion). Easy to pronounce across English, Nepali, and diaspora households.',
-    proof: 'Sub-tags: Sathi Pass · Board Pro · Topper Plus.',
+    spec: '“Gyanzy” blends Nepali heritage (“Gyan” = knowledge and wisdom) with modern, energetic clarity. Short, memorable, and easy to pronounce across English, Nepali, and diaspora households.',
+    proof: 'Sub-tags: Gyanzy Pass · Board Pro · Topper Plus.',
   },
   {
     id: 'b4',
@@ -66,7 +66,7 @@ const BRAND_ITEMS: BrandChecklistItem[] = [
     category: 'strategy',
     title: 'Brand Architecture',
     status: 'Defined',
-    spec: 'Masterbrand architecture under Study Sathi with clear product rooms: AI Tutor (Hint-First), Sheet Checker (Rubric Grading), Study Packs (Vault & Podcasts), 3D Labs, Sunday Live League, and Parent Command Center.',
+    spec: 'Masterbrand architecture under Gyanzy with clear product rooms: AI Tutor (Hint-First), Sheet Checker (Rubric Grading), Study Packs (Vault & Podcasts), 3D Labs, Sunday Live League, and Parent Command Center.',
     proof: 'Unified login, shared XP & one family subscription.',
   },
   {
@@ -102,7 +102,7 @@ const BRAND_ITEMS: BrandChecklistItem[] = [
     category: 'voice',
     title: 'Brand Storytelling',
     status: 'Ready',
-    spec: 'Hero narrative: Every evening across Nepal, families spend thousands on tuition and still wonder what their child actually learned. Study Sathi turns 7–9 PM study time into visible mastery, lower exam panic, and proud Friday reports.',
+    spec: 'Hero narrative: Every evening across Nepal, families spend thousands on tuition and still wonder what their child actually learned. Gyanzy turns 7–9 PM study time into visible mastery, lower exam panic, and proud Friday reports.',
     proof: 'Anchored in SEE/NEB exam moments & family rewards.',
   },
   {
@@ -120,7 +120,7 @@ const BRAND_ITEMS: BrandChecklistItem[] = [
     category: 'visual',
     title: 'Logo Design',
     status: 'Live',
-    spec: 'Primary wordmark “Study Sathi” set in tight-tracked Plus Jakarta Sans ExtraBold/Bold with an uncluttered minimum clearspace of 1× cap-height on all sides. Renders cleanly in Ink (#111827) on Day and Pure White on Night Owl.',
+    spec: 'Primary wordmark “Gyanzy” set in tight-tracked Plus Jakarta Sans ExtraBold/Bold with an uncluttered minimum clearspace of 1× cap-height on all sides. Renders cleanly in Ink (#111827) on Day and Pure White on Night Owl.',
     proof: 'Legible from 16px favicon to billboard print.',
   },
   {
@@ -165,7 +165,7 @@ const BRAND_ITEMS: BrandChecklistItem[] = [
     category: 'market',
     title: 'Brand Differentiation',
     status: 'Moat Built',
-    spec: 'Generic AI apps give answers kids copy; video apps keep kids passive. Study Sathi owns the intersection of Hint-First Pedagogy + Board-Rubric Photo Grading + Evening Focus Lock + Automated Friday Parent Proof.',
+    spec: 'Generic AI apps give answers kids copy; video apps keep kids passive. Gyanzy owns the intersection of Hint-First Pedagogy + Board-Rubric Photo Grading + Evening Focus Lock + Automated Friday Parent Proof.',
     proof: 'Built specifically around Nepali family trust & BS exams.',
   },
 ];
@@ -240,7 +240,7 @@ export function BrandFoundationBook() {
             Brand Identity &amp; Foundation Book
           </h3>
           <p className="text-sm text-[#4B5563] dark:text-slate-300 mt-1.5 max-w-2xl">
-            Complete 16-point brand foundation customized for Study Sathi—covering strategy, positioning, voice, storytelling, logo, typography, color system, and competitive moat.
+            Complete 16-point brand foundation customized for Gyanzy—covering strategy, positioning, voice, storytelling, logo, typography, color system, and competitive moat.
           </p>
         </div>
 
@@ -273,7 +273,7 @@ export function BrandFoundationBook() {
             <div className="rounded-2xl bg-[#F8F9FA] border border-slate-200 p-1.5 flex flex-col items-center gap-1">
               <img
                 src="/assets/aistudio/image_5b3e3bce_9112a767.jpg"
-                alt="Study Sathi vector logo"
+                alt="Gyanzy vector logo"
                 className="w-full aspect-square object-cover rounded-xl"
               />
               <span className="text-[10px] font-medium text-[#4B5563]">Primary</span>
@@ -281,7 +281,7 @@ export function BrandFoundationBook() {
             <div className="rounded-2xl bg-[#F8F9FA] border border-slate-200 p-1.5 flex flex-col items-center gap-1">
               <img
                 src="/assets/aistudio/image_d9e9b9da_bef9b36c.jpg"
-                alt="Study Sathi app patch icon"
+                alt="Gyanzy app patch icon"
                 className="w-full aspect-square object-cover rounded-xl"
               />
               <span className="text-[10px] font-medium text-[#4B5563]">App Icon</span>
@@ -289,7 +289,7 @@ export function BrandFoundationBook() {
             <div className="rounded-2xl bg-[#F8F9FA] border border-slate-200 p-1.5 flex flex-col items-center gap-1">
               <img
                 src="/assets/aistudio/image_ceea99f8_6fc657c2.jpg"
-                alt="Study Sathi felt mascot lockup"
+                alt="Gyanzy felt mascot lockup"
                 className="w-full aspect-square object-cover rounded-xl"
               />
               <span className="text-[10px] font-medium text-[#4B5563]">Felt 3D</span>

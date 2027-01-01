@@ -26,7 +26,6 @@ import { InteractiveExplorers } from './InteractiveExplorers';
 import { HeroStudio } from './HeroStudio';
 import { ScrollRevealManifesto } from './ScrollRevealManifesto';
 import { BentoSkillsGrid } from './BentoSkillsGrid';
-import { BrandMark } from './ui/DesignSystem';
 
 export type PublicPath =
   | '/'
@@ -84,7 +83,7 @@ const PRICING_TIERS = [
   {
     id: 'free',
     name: 'Starter',
-    audience: 'For trying Study Sathi first',
+    audience: 'For trying Gyanzy first',
     price: 0,
     period: '30-day free tier',
     features: [
@@ -97,7 +96,7 @@ const PRICING_TIERS = [
   },
   {
     id: 'sathi',
-    name: 'Sathi Pass',
+    name: 'Gyanzy Pass',
     audience: 'For Classes 1–8 (BLE)',
     price: 299,
     period: 'per month',
@@ -143,18 +142,18 @@ const PRICING_TIERS = [
 const FAQ_DATA = [
   {
     q: 'How does hint-first tutoring stop homework copying?',
-    a: 'Instead of printing the final answer immediately, Study Sathi breaks the problem into the relevant formula or rule, reveals step-by-step hints in English or Nepali, and prompts the student to think before checking the worked solution.',
+    a: 'Instead of printing the final answer immediately, Gyanzy breaks the problem into the relevant formula or rule, reveals step-by-step hints in English or Nepali, and prompts the student to think before checking the worked solution.',
   },
   {
     q: 'Which Nepal school classes and exams are supported?',
-    a: 'Content is organized into four curriculum bands: Classes 1–5 (Primary foundations), Classes 6–8 (BLE preparation), Classes 9–10 (SEE preparation), and Classes 11–12 (NEB preparation). Study Sathi is independent and not officially affiliated with CDC or NEB.',
+    a: 'Content is organized into four curriculum bands: Classes 1–5 (Primary foundations), Classes 6–8 (BLE preparation), Classes 9–10 (SEE preparation), and Classes 11–12 (NEB preparation). Gyanzy is independent and not officially affiliated with CDC or NEB.',
   },
   {
     q: 'How does the Parent Portal keep student data private?',
     a: 'Parents cannot search or view arbitrary student accounts. A parent submits a request using the student’s 6-character link code, and Firestore security rules block all read access until the student explicitly approves the link.',
   },
   {
-    q: 'Can Study Sathi block YouTube or TikTok on my child’s phone?',
+    q: 'Can Gyanzy block YouTube or TikTok on my child’s phone?',
     a: 'No. Web browsers cannot remotely lock or block other applications on Android or iOS devices. The web app provides an honest Focus Timer and session logger; device-level app blocking would require a separate native Android application.',
   },
   {
@@ -217,9 +216,14 @@ function PublicShell({
               e.preventDefault();
               handleLink('/');
             }}
-            className="shrink-0"
+            className="inline-flex items-center gap-2 font-display text-lg font-extrabold tracking-tight text-[#111827] dark:text-white whitespace-nowrap shrink-0"
           >
-            <BrandMark />
+            <img
+              src="/assets/aistudio/image_5b3e3bce_9112a767.jpg"
+              alt="Gyanzy"
+              className="w-7 h-7 rounded-md object-contain bg-white ring-1 ring-black/10 shrink-0"
+            />
+            <span>Gyanzy</span>
           </a>
 
           <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-6">
@@ -357,13 +361,13 @@ function PublicShell({
         <div className="max-w-[1200px] mx-auto grid grid-cols-2 md:grid-cols-5 gap-8 text-xs">
           <div className="col-span-2 md:col-span-1 space-y-2.5">
             <div className="font-display font-bold text-base text-[#111827] dark:text-white">
-              Study Sathi
+              Gyanzy
             </div>
             <p className="text-[#6B7280] dark:text-slate-400 leading-relaxed">
               Independent hint-first learning platform for Nepali students in Classes 1–12.
             </p>
             <a
-              href="https://wa.me/9779803800080?text=Namaste%20Study%20Sathi%2C%20I%20have%20a%20question."
+              href="https://wa.me/9779803800080?text=Namaste%20Gyanzy%2C%20I%20have%20a%20question."
               target="_blank"
               rel="noopener noreferrer"
               className="inline-block font-semibold text-[#059669] dark:text-[#10B981] hover:underline pt-1"
@@ -449,7 +453,7 @@ function PublicShell({
           </div>
         </div>
         <div className="max-w-[1200px] mx-auto mt-10 pt-6 border-t border-slate-100 dark:border-white/5 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-[#6B7280] dark:text-slate-400">
-          <span>© 2026 Study Sathi · studysathi.pages.dev</span>
+          <span>© 2027 Gyanzy · gyanzy.pages.dev</span>
           <span>Independent study platform — not officially affiliated with CDC, NEB, or the Government of Nepal.</span>
         </div>
       </footer>
@@ -501,7 +505,7 @@ function ContactForm() {
             Message saved
           </h2>
           <p className="text-xs text-emerald-800 dark:text-emerald-200/90 leading-relaxed">
-            Your message has been recorded in the Study Sathi support queue for review.
+            Your message has been recorded in the Gyanzy support queue for review.
           </p>
           <button
             type="button"
@@ -734,7 +738,7 @@ export function PublicPages({
     if (path === '/') {
       return (
         <div>
-          {/* Original Animated Study Sathi Hero (cycling phrase, starry Night Owl horizon, dark AI prompt bar, 5 tactile mascots) */}
+          {/* Original Animated Gyanzy Hero (cycling phrase, starry Night Owl horizon, dark AI prompt bar, 5 tactile mascots) */}
           <HeroStudio
             gradeBand={activeGrade}
             onChangeGrade={handleChangeGrade}
@@ -990,7 +994,7 @@ export function PublicPages({
           <div className="max-w-3xl space-y-3">
             <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight">Platform Features</h1>
             <p className="text-base text-[#4B5563] dark:text-slate-300 leading-relaxed">
-              Every tool in Study Sathi is designed around honest academic progress—starting from empty personal records and recording only real practice.
+              Every tool in Gyanzy is designed around honest academic progress—starting from empty personal records and recording only real practice.
             </p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1030,7 +1034,7 @@ export function PublicPages({
             Hint-First AI Tutor (English &amp; Nepali)
           </h1>
           <p className="text-base leading-relaxed text-[#4B5563] dark:text-slate-300">
-            Rather than giving raw answers students copy blindly, Study Sathi breaks every homework question into its underlying concept, a first step, and a check prompt—so students genuinely understand the method.
+            Rather than giving raw answers students copy blindly, Gyanzy breaks every homework question into its underlying concept, a first step, and a check prompt—so students genuinely understand the method.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {[
@@ -1129,7 +1133,7 @@ export function PublicPages({
         <div className="max-w-4xl mx-auto px-4 sm:px-6 py-14 space-y-8">
           <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight">For Parents &amp; Guardians</h1>
           <p className="text-base leading-relaxed text-[#4B5563] dark:text-slate-300">
-            Stay informed about real study habits without guessing or snooping. Study Sathi’s Parent Portal requires explicit student approval before any data is visible.
+            Stay informed about real study habits without guessing or snooping. Gyanzy’s Parent Portal requires explicit student approval before any data is visible.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {[
@@ -1162,7 +1166,7 @@ export function PublicPages({
             {[
               ['Class Creation & Join Codes', 'Create classes per grade band and subject with automatically generated unique join codes.'],
               ['Assignment Management', 'Draft homework or quiz instructions with target duration and due dates saved directly to Firestore.'],
-              ['Shareable Practice Links', 'Copy clean links pointing to https://studysathi.pages.dev for class groups or Viber/WhatsApp broadcasts.'],
+              ['Shareable Practice Links', 'Copy clean links pointing to https://gyanzy.pages.dev for class groups or Viber/WhatsApp broadcasts.'],
               ['Teacher-Isolated Data', 'Firestore security rules ensure teachers can only read or modify classes and assignments they own.'],
             ].map(([title, desc]) => (
               <div key={title} className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-5 space-y-1.5">
@@ -1195,15 +1199,51 @@ export function PublicPages({
     if (path === '/about') {
       return (
         <article className="max-w-4xl mx-auto px-4 sm:px-6 py-14 space-y-6">
-          <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight">About Study Sathi</h1>
+          <nav aria-label="Breadcrumb" className="text-xs text-[#6B7280] dark:text-slate-400">
+            <a href="/" onClick={(e) => { e.preventDefault(); onNavigate('/'); }} className="hover:underline">Home</a>
+            <span aria-hidden="true" className="mx-2">/</span>
+            <span className="text-[#111827] dark:text-white font-medium">About</span>
+          </nav>
+          <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight">About Gyanzy</h1>
           <p className="text-base leading-relaxed text-[#4B5563] dark:text-slate-300">
-            Study Sathi is an independent educational technology platform built for Nepali students in Classes 1–12, their families, and teachers. It pairs hint-first AI tutoring with structured mock exams, interactive labs, and verified privacy controls.
+            Gyanzy is an independent educational technology platform built for Nepali students in Classes 1–12, their families, and teachers. It pairs hint-first AI tutoring in English and Nepali with study packs, mock exams, interactive browser labs, and privacy-first parent linking.
           </p>
+          <section className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-6 space-y-3">
+            <h2 className="font-display text-lg font-bold">Quick Summary</h2>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
+              <div>
+                <dt className="text-xs text-[#6B7280] dark:text-slate-400">What Gyanzy is</dt>
+                <dd className="font-medium text-[#111827] dark:text-white">Independent web-based AI learning platform</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-[#6B7280] dark:text-slate-400">Primary audience</dt>
+                <dd className="font-medium text-[#111827] dark:text-white">Students (Classes 1–12), parents, and teachers in Nepal</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-[#6B7280] dark:text-slate-400">Supported languages</dt>
+                <dd className="font-medium text-[#111827] dark:text-white">English and Nepali (Devanagari)</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-[#6B7280] dark:text-slate-400">Affiliation</dt>
+                <dd className="font-medium text-[#111827] dark:text-white">Independent (not affiliated with CDC or NEB)</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-[#6B7280] dark:text-slate-400">Official website</dt>
+                <dd className="font-medium text-[#111827] dark:text-white">https://gyanzy.pages.dev</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-[#6B7280] dark:text-slate-400">Support contact</dt>
+                <dd className="font-medium text-[#111827] dark:text-white">
+                  <a href="/contact" onClick={(e) => { e.preventDefault(); onNavigate('/contact'); }} className="text-[#2563EB] dark:text-[#FBBF24] hover:underline">Contact form</a> · WhatsApp +977-9803800080
+                </dd>
+              </div>
+            </dl>
+          </section>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
             {[
               ['Hint-First Learning', 'We guide students step-by-step instead of encouraging copy-paste homework answers.'],
               ['Zero Fabricated Data', 'Dashboards start at zero and reflect only real completed sessions, quizzes, and saved items.'],
-              ['Student Safety', 'Private records are protected by owner-only Firestore rules; parent access requires explicit student approval.'],
+              ['Student Safety', 'Private records are protected by owner-only Firestore rules; students create a 6-character code in Settings and approve each parent request.'],
               ['Transparent Status', 'Features that depend on external credentials or native mobile APIs are labeled honestly.'],
             ].map(([title, desc]) => (
               <div key={title} className="rounded-2xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-5 space-y-1.5">
@@ -1243,7 +1283,7 @@ export function PublicPages({
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[#6B7280] dark:text-slate-400">
             <span>Email alerts route to the platform owner for review.</span>
             <a
-              href="https://wa.me/9779803800080?text=Namaste%20Study%20Sathi%2C%20I%20need%20help."
+              href="https://wa.me/9779803800080?text=Namaste%20Gyanzy%2C%20I%20need%20help."
               target="_blank"
               rel="noopener noreferrer"
               className="font-semibold text-[#059669] dark:text-[#10B981] hover:underline"
@@ -1258,11 +1298,16 @@ export function PublicPages({
     if (path === '/privacy') {
       return (
         <article className="max-w-3xl mx-auto px-4 sm:px-6 py-14 space-y-5 text-sm leading-relaxed text-[#374151] dark:text-slate-300">
+          <nav aria-label="Breadcrumb" className="text-xs text-[#6B7280] dark:text-slate-400">
+            <a href="/" onClick={(e) => { e.preventDefault(); onNavigate('/'); }} className="hover:underline">Home</a>
+            <span aria-hidden="true" className="mx-2">/</span>
+            <span className="text-[#111827] dark:text-white font-medium">Privacy Policy</span>
+          </nav>
           <h1 className="font-display text-3xl font-extrabold text-[#111827] dark:text-white">Privacy Policy</h1>
-          <p className="text-xs text-[#6B7280] dark:text-slate-400">Last updated: December 31, 2026</p>
-          <p>Study Sathi collects only the data required to provide educational features: optional Firebase Authentication identity, private Firestore study records keyed to your user ID, saved mistakes, mock exam attempts, study session logs, and manual eSewa payment proof details if submitted.</p>
-          <p>When you submit a homework question, photo, quiz request, or exam plan request, that input is sent through our server-side API to Google’s Gemini API strictly to generate the response. We do not sell personal information or run third-party advertising trackers.</p>
-          <p><strong>Safety for Minors:</strong> User profiles are unreadable by other accounts. Parents can view a student’s progress only after submitting the student’s link code and receiving explicit approval. Optional public leaderboards exclude email addresses and phone numbers.</p>
+          <p className="text-xs text-[#6B7280] dark:text-slate-400">Last updated: January 1, 2027</p>
+          <p>Gyanzy collects only the data required to provide educational features: optional Firebase Authentication identity, private Firestore study records keyed to your user ID, saved mistakes, mock exam attempts, study session logs, and manual eSewa payment proof details if submitted.</p>
+          <p>When you submit a homework question, photo, quiz request, or exam plan request, that input is sent through our server-side API to the configured AI provider strictly to generate the response. We do not sell personal information or run third-party advertising trackers.</p>
+          <p><strong>Safety for Minors:</strong> User profiles are unreadable by other accounts. Parents can view a student’s progress only after submitting the student’s 6-character link code (created by the student in Settings) and receiving explicit approval.</p>
           <p><strong>Your Controls:</strong> Clear local storage or delete your Firebase account and cloud profile inside Settings, or contact us via <a href="/contact" onClick={(e) => { e.preventDefault(); onNavigate('/contact'); }} className="underline">Contact</a> or WhatsApp 9803800080.</p>
         </article>
       );
@@ -1271,10 +1316,15 @@ export function PublicPages({
     if (path === '/terms') {
       return (
         <article className="max-w-3xl mx-auto px-4 sm:px-6 py-14 space-y-5 text-sm leading-relaxed text-[#374151] dark:text-slate-300">
+          <nav aria-label="Breadcrumb" className="text-xs text-[#6B7280] dark:text-slate-400">
+            <a href="/" onClick={(e) => { e.preventDefault(); onNavigate('/'); }} className="hover:underline">Home</a>
+            <span aria-hidden="true" className="mx-2">/</span>
+            <span className="text-[#111827] dark:text-white font-medium">Terms of Service</span>
+          </nav>
           <h1 className="font-display text-3xl font-extrabold text-[#111827] dark:text-white">Terms of Service</h1>
-          <p className="text-xs text-[#6B7280] dark:text-slate-400">Last updated: December 31, 2026</p>
-          <p>Study Sathi provides AI-assisted hints, sample quizzes, and interactive simulations for educational revision. AI outputs can contain mistakes; always confirm critical formulas and exam policies with your official textbook or teacher.</p>
-          <p>You agree to use Study Sathi honestly for learning and revision, not to cheat on live exams, and not to submit unlawful or abusive content.</p>
+          <p className="text-xs text-[#6B7280] dark:text-slate-400">Last updated: January 1, 2027</p>
+          <p>Gyanzy provides AI-assisted hints, sample quizzes, and interactive simulations for educational revision. AI outputs can contain mistakes; always confirm critical formulas and exam policies with your official textbook or teacher.</p>
+          <p>You agree to use Gyanzy honestly for learning and revision, not to cheat on live exams, and not to submit unlawful or abusive content.</p>
           <p>Manual eSewa QR payment proofs are verified before paid plan status is activated. Duplicate transaction codes are rejected automatically. Features requiring external APIs or connectivity are provided as available without guaranteed exam scores or uninterrupted uptime.</p>
         </article>
       );

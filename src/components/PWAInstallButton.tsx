@@ -38,7 +38,7 @@ export function PWAInstallButton() {
             <div className="w-full max-w-sm rounded-3xl bg-white dark:bg-[#131A33] border border-slate-200 dark:border-white/10 p-6 shadow-xl">
               <div className="flex items-start justify-between gap-3">
                 <h3 className="font-display text-lg font-bold text-[#111827] dark:text-white">
-                  Install Study Sathi
+                  Install Gyanzy
                 </h3>
                 <button
                   type="button"

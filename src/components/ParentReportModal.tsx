@@ -19,7 +19,7 @@ export function ParentReportModal({
 
   if (!open) return null;
 
-  const messageText = `Namaste ${child.parentName}, here is ${child.name}’s Day-6 / Friday Study Sathi Report (${child.gradeLabel}):
+  const messageText = `Namaste ${child.parentName}, here is ${child.name}’s Day-6 / Friday Gyanzy Report (${child.gradeLabel}):
 • Hours studied: ${child.weeklyHours} hrs of ${child.goalHours} hrs goal
 • Chapters completed: ${child.chaptersCompleted} / ${child.totalChapters}
 • Average mock score: ${child.avgScore}%
@@ -74,7 +74,7 @@ Unlock the rest of the term with eSewa, Khalti, or ConnectIPS.`;
           <div className="rounded-2xl rounded-tl-sm bg-white dark:bg-[#16213E] p-4 shadow-sm text-sm text-[#111827] dark:text-slate-100 whitespace-pre-line leading-relaxed">
             {messageText}
             <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-white/10 flex items-center justify-between text-[11px] text-[#6B7280] dark:text-slate-400">
-              <span>Sent via Study Sathi Parent Proof</span>
+              <span>Sent via Gyanzy Parent Proof</span>
               <span className="font-mono">Friday 17:00 ✓✓</span>
             </div>
           </div>

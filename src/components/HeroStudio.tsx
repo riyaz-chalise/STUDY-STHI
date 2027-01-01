@@ -398,7 +398,7 @@ export function HeroStudio({
                   onFocus={() => setFocused(true)}
                   onBlur={() => setFocused(false)}
                   onChange={(e) => setPromptText(e.target.value)}
-                  aria-label="Ask Study Sathi AI tutor"
+                  aria-label="Ask Gyanzy AI tutor"
                   className="w-full bg-transparent text-white text-sm sm:text-base focus:outline-none placeholder:text-slate-500 py-1 pr-2"
                   placeholder={focused ? 'Ask any CDC or NEB question...' : ''}
                 />

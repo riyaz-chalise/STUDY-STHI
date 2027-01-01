@@ -303,7 +303,7 @@ export function AdminPanelModal({ open, onClose, onPaymentsChanged }: AdminPanel
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/65 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
-      aria-label="Study Sathi Admin Panel"
+      aria-label="Gyanzy Admin Panel"
       onClick={onClose}
     >
       <div
@@ -316,7 +316,7 @@ export function AdminPanelModal({ open, onClose, onPaymentsChanged }: AdminPanel
             <ShieldCheck className="w-5 h-5 text-[#059669] dark:text-[#10B981]" />
             <div>
               <h2 className="font-display text-lg font-bold text-[#111827] dark:text-white leading-tight">
-                Study Sathi Admin Panel
+                Gyanzy Admin Panel
               </h2>
               <p className="text-[11px] text-[#6B7280] dark:text-slate-400">
                 Manual eSewa QR Verification &amp; Pro Unlocks

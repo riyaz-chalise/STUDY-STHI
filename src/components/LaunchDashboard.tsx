@@ -87,7 +87,7 @@ const LAUNCH_PHASES: LaunchPhase[] = [
     deliverables: [
       { label: 'PIN lock, Focus Lock & Green/Yellow/Red Heatmap', done: true },
       { label: 'Tuition ROI, Reward Jar & printable report card', done: true },
-      { label: '30-Day Free + Sathi 299 / Board Pro 399 / Topper 499', done: true },
+      { label: '30-Day Free + Gyanzy Pass 299 / Board Pro 399 / Topper 499', done: true },
     ],
   },
   {
@@ -150,7 +150,7 @@ const GLOBAL_PLAYBOOK_PILLARS = [
     title: 'International PR',
     horizon: 'Launch–Q3',
     icon: Megaphone,
-    objective: 'Position Study Sathi as South Asia’s model for parent-approved, anti-cheating AI tutoring.',
+    objective: 'Position Gyanzy as South Asia’s model for parent-approved, anti-cheating AI tutoring.',
     actions: [
       'Lead press narrative: “Hint-First AI That Proves Studying via Friday WhatsApp Reports”',
       'Publish quarterly anonymized exam-readiness reports across Nepal districts (SEE / NEB insights)',
@@ -332,7 +332,7 @@ export function LaunchDashboard({
           <div>
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2563EB] dark:text-[#FBBF24] mb-2">
               <Rocket className="w-4 h-4" />
-              Study Sathi Launch Command Dashboard
+              Gyanzy Launch Command Dashboard
             </div>
             <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-[#111827] dark:text-white [text-wrap:balance]">
               Phase 1 to Phase 7 Build &amp; Launch Console
@@ -524,7 +524,7 @@ export function LaunchDashboard({
             </div>
             <h3 className="font-display text-lg sm:text-xl font-bold text-[#111827] dark:text-white">
               {cloudUser
-                ? `Connected: ${cloudUser.displayName || cloudUser.email || 'Study Sathi Family'}`
+                ? `Connected: ${cloudUser.displayName || cloudUser.email || 'Gyanzy Family'}`
                 : 'Sign in with Google or Email to sync across phones'}
             </h3>
             <p className="text-xs text-[#4B5563] dark:text-slate-300 max-w-2xl">
@@ -638,7 +638,7 @@ export function LaunchDashboard({
                   : 'All Gemini calls run securely server-side with automatic multi-key failover.'}
               </span>
               <a
-                href="https://wa.me/9779803800080?text=Hi%20Study%20Sathi%20Support"
+                href="https://wa.me/9779803800080?text=Hi%20Gyanzy%20Support"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="font-semibold text-[#10B981] hover:underline whitespace-nowrap"
@@ -663,7 +663,7 @@ export function LaunchDashboard({
               <div className="space-y-3">
                 <div>
                   <div className="flex justify-between text-xs font-medium text-[#111827] dark:text-white mb-1">
-                    <label htmlFor="sathi-slider">Sathi Pass (NPR 299)</label>
+                    <label htmlFor="sathi-slider">Gyanzy Pass (NPR 299)</label>
                     <span className="font-mono tabular-nums">{sathiFamilies} families</span>
                   </div>
                   <input id="sathi-slider" type="range" min={0} max={1000} step={10} value={sathiFamilies} onChange={(e) => setSathiFamilies(Number(e.target.value))} className="w-full accent-[#2563EB]" />

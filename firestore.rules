@@ -170,7 +170,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'displayName', 'role', 'gradeBand', 'studentCode', 'xp', 'streakDays', 'coins',
+          'displayName', 'gradeBand', 'studentCode', 'xp', 'streakDays', 'coins',
           'completedQuizzes', 'doubtsSolved', 'selectedPlanId', 'offlineEnabled',
           'leagueRegistered', 'focusLockEnabled', 'focusStartTime', 'focusEndTime',
           'parentPin', 'rewardTitle', 'rewardTargetStreak', 'updatedAt'
@@ -254,6 +254,76 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'title', 'subject', 'dueDate']);
 
         allow delete: if isVerified() && isValidId(userId) && isValidId(taskId) && isOwner(userId);
+      }
+
+      // Saved Learning Studio items subcollection
+      match /savedContent/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == userId;
+
+        allow create: if isVerified()
+          && isValidId(userId) && isValidId(itemId) && isOwner(userId)
+          && incoming().keys().hasAll(['ownerId', 'contentType', 'title', 'subject', 'topic', 'payloadJson', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'contentType', 'title', 'subject', 'topic', 'classLevel', 'language', 'level', 'summary', 'payloadJson', 'createdAt', 'updatedAt'])
+          && incoming().ownerId == userId
+          && incoming().contentType is string && incoming().contentType.size() <= 40
+          && incoming().title is string && incoming().title.size() > 0 && incoming().title.size() <= 200
+          && incoming().subject is string && incoming().subject.size() > 0 && incoming().subject.size() <= 80
+          && incoming().topic is string && incoming().topic.size() > 0 && incoming().topic.size() <= 180
+          && incoming().payloadJson is string && incoming().payloadJson.size() <= 120000
+          && incoming().createdAt == request.time;
+
+        allow update: if isVerified()
+          && isValidId(userId) && isValidId(itemId) && isOwner(userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().payloadJson is string && incoming().payloadJson.size() <= 120000
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'summary', 'payloadJson', 'updatedAt']);
+
+        allow delete: if isVerified() && isValidId(userId) && isValidId(itemId) && isOwner(userId);
+      }
+
+      // AI Tutor conversation threads subcollection
+      match /tutorThreads/{threadId} {
+        allow get: if isValidId(userId) && isValidId(threadId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == userId;
+
+        allow create: if isVerified()
+          && isValidId(userId) && isValidId(threadId) && isOwner(userId)
+          && incoming().keys().hasAll(['ownerId', 'title', 'messagesJson', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'title', 'subject', 'classLevel', 'chapter', 'language', 'hintFirst', 'messagesJson', 'createdAt', 'updatedAt'])
+          && incoming().ownerId == userId
+          && incoming().title is string && incoming().title.size() > 0 && incoming().title.size() <= 160
+          && incoming().messagesJson is string && incoming().messagesJson.size() <= 150000
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerified()
+          && isValidId(userId) && isValidId(threadId) && isOwner(userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().messagesJson is string && incoming().messagesJson.size() <= 150000
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'classLevel', 'chapter', 'language', 'hintFirst', 'messagesJson', 'updatedAt']);
+
+        allow delete: if isVerified() && isValidId(userId) && isValidId(threadId) && isOwner(userId);
+      }
+
+      // AI Mock Test full attempts & evaluations subcollection
+      match /mockAttempts/{attemptId} {
+        allow get: if isValidId(userId) && isValidId(attemptId) && (isOwner(userId) || isApprovedParentOf(userId));
+        allow list: if isValidId(userId) && (isOwner(userId) || isApprovedParentOf(userId)) && resource.data.ownerId == userId;
+
+        allow create: if isVerified()
+          && isValidId(userId) && isValidId(attemptId) && isOwner(userId)
+          && incoming().keys().hasAll(['ownerId', 'title', 'subject', 'topic', 'percentage', 'totalAwarded', 'totalMax', 'payloadJson', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'title', 'subject', 'topic', 'classLevel', 'difficulty', 'percentage', 'totalAwarded', 'totalMax', 'weakTopicsJson', 'payloadJson', 'createdAt'])
+          && incoming().ownerId == userId
+          && incoming().percentage is number && incoming().percentage >= 0 && incoming().percentage <= 100
+          && incoming().payloadJson is string && incoming().payloadJson.size() <= 120000
+          && incoming().createdAt == request.time;
+
+        allow delete: if isVerified() && isValidId(userId) && isValidId(attemptId) && isOwner(userId);
       }
     }
 
