@@ -2085,10 +2085,19 @@ async function startServer() {
           next();
           return;
         }
-        const patched = result.code.replace(
-          /transport\.connect\(createHMRHandler\(handleMessage\)\);/g,
-          '/* HMR WebSocket disabled in Express middlewareMode */',
-        );
+        const patched = result.code
+          .replace(
+            /transport\.connect\(createHMRHandler\(handleMessage\)\);/g,
+            '/* HMR WebSocket disabled in Express middlewareMode */',
+          )
+          .replace(
+            /throw new SendBeforeConnectError\("send was called before connect"\);/g,
+            'return;',
+          )
+          .replace(
+            /throw new SendBeforeConnectError\("invoke was called before connect"\);/g,
+            'return;',
+          );
         res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store');
         res.send(patched);

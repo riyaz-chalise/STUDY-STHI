@@ -798,4 +798,183 @@ export async function deleteMistakeInCloud(
   }
 }
 
+// Learning Studio Saved Items (matches firestore.rules users/{userId}/savedContent/{itemId})
+export interface CloudStudioItemInput {
+  id: string;
+  contentType: string;
+  title: string;
+  subject: string;
+  topic: string;
+  classLevel?: string;
+  language?: string;
+  level?: string;
+  summary?: string;
+  payloadJson: string;
+}
 
+export async function saveStudioItemToCloud(
+  userId: string,
+  item: CloudStudioItemInput,
+): Promise<void> {
+  const safeId = item.id.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 120) || `item_${Date.now()}`;
+  const path = `users/${userId}/savedContent/${safeId}`;
+  const ref = doc(db, 'users', userId, 'savedContent', safeId);
+  const safePayloadJson = item.payloadJson.slice(0, 120000);
+  try {
+    const existing = await getDoc(ref);
+    if (existing.exists()) {
+      await updateDoc(ref, {
+        title: (item.title || 'Untitled').slice(0, 200),
+        summary: (item.summary || '').slice(0, 1000),
+        payloadJson: safePayloadJson,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        ownerId: userId,
+        contentType: (item.contentType || 'detailed_notes').slice(0, 40),
+        title: (item.title || 'Untitled').slice(0, 200),
+        subject: (item.subject || 'General').slice(0, 80),
+        topic: (item.topic || 'General Topic').slice(0, 180),
+        classLevel: (item.classLevel || '').slice(0, 20),
+        language: (item.language || 'both').slice(0, 10),
+        level: (item.level || '').slice(0, 40),
+        summary: (item.summary || '').slice(0, 1000),
+        payloadJson: safePayloadJson,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteStudioItemFromCloud(
+  userId: string,
+  itemId: string,
+): Promise<void> {
+  const safeId = itemId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 120);
+  if (!safeId) return;
+  const path = `users/${userId}/savedContent/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'users', userId, 'savedContent', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// AI Tutor Conversation Threads (matches firestore.rules users/{userId}/tutorThreads/{threadId})
+export interface CloudTutorThreadInput {
+  id: string;
+  title: string;
+  subject?: string;
+  classLevel?: string;
+  chapter?: string;
+  language?: string;
+  hintFirst?: boolean;
+  messagesJson: string;
+}
+
+export async function saveTutorThreadToCloud(
+  userId: string,
+  thread: CloudTutorThreadInput,
+): Promise<void> {
+  const safeId = thread.id.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 120) || `thr_${Date.now()}`;
+  const path = `users/${userId}/tutorThreads/${safeId}`;
+  const ref = doc(db, 'users', userId, 'tutorThreads', safeId);
+  const safeMessagesJson = thread.messagesJson.slice(0, 150000);
+  const mutableFields = {
+    title: (thread.title || 'Tutor Chat').slice(0, 160),
+    subject: (thread.subject || 'General').slice(0, 80),
+    classLevel: (thread.classLevel || '').slice(0, 20),
+    chapter: (thread.chapter || '').slice(0, 160),
+    language: (thread.language || 'both').slice(0, 10),
+    hintFirst: Boolean(thread.hintFirst),
+    messagesJson: safeMessagesJson,
+    updatedAt: serverTimestamp(),
+  };
+  try {
+    const existing = await getDoc(ref);
+    if (existing.exists()) {
+      await updateDoc(ref, mutableFields);
+    } else {
+      await setDoc(ref, {
+        ownerId: userId,
+        ...mutableFields,
+        createdAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteTutorThreadFromCloud(
+  userId: string,
+  threadId: string,
+): Promise<void> {
+  const safeId = threadId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 120);
+  if (!safeId) return;
+  const path = `users/${userId}/tutorThreads/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'users', userId, 'tutorThreads', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// AI Mock Test Attempts (matches firestore.rules users/{userId}/mockAttempts/{attemptId})
+export interface CloudMockAttemptInput {
+  id: string;
+  title: string;
+  subject: string;
+  topic: string;
+  classLevel?: string;
+  difficulty?: string;
+  percentage: number;
+  totalAwarded: number;
+  totalMax: number;
+  weakTopicsJson?: string;
+  payloadJson: string;
+}
+
+export async function saveMockAttemptToCloud(
+  userId: string,
+  attempt: CloudMockAttemptInput,
+): Promise<void> {
+  const safeId = attempt.id.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 120) || `mock_${Date.now()}`;
+  const path = `users/${userId}/mockAttempts/${safeId}`;
+  try {
+    await setDoc(doc(db, 'users', userId, 'mockAttempts', safeId), {
+      ownerId: userId,
+      title: (attempt.title || 'Mock Test').slice(0, 180),
+      subject: (attempt.subject || 'General').slice(0, 80),
+      topic: (attempt.topic || 'General Topic').slice(0, 180),
+      classLevel: (attempt.classLevel || '').slice(0, 20),
+      difficulty: (attempt.difficulty || 'medium').slice(0, 30),
+      percentage: Math.max(0, Math.min(100, Number(attempt.percentage) || 0)),
+      totalAwarded: Math.max(0, Number(attempt.totalAwarded) || 0),
+      totalMax: Math.max(0, Number(attempt.totalMax) || 0),
+      weakTopicsJson: (attempt.weakTopicsJson || '[]').slice(0, 20000),
+      payloadJson: attempt.payloadJson.slice(0, 120000),
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteMockAttemptFromCloud(
+  userId: string,
+  attemptId: string,
+): Promise<void> {
+  const safeId = attemptId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 120);
+  if (!safeId) return;
+  const path = `users/${userId}/mockAttempts/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'users', userId, 'mockAttempts', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}

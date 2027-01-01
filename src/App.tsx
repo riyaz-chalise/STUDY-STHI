@@ -1893,19 +1893,23 @@ export default function App() {
                 isSignedIn={Boolean(cloudUser)}
                 emailVerified={Boolean(cloudUser?.emailVerified)}
                 gradeBand={gradeBand}
-                xp={progress.xp}
-                doubtsSolved={progress.doubtsSolved}
-                completedQuizzes={progress.completedQuizzes}
-                streakDays={progress.streakDays}
-                mistakeVault={progress.mistakeVault}
-                masteredFlashcardsCount={progress.masteredFlashcards.length}
-                practicedSureShotCount={practicedSureShotIds.length}
-                quizHistory={quizHistory}
-                activityLog={activityLog}
                 pendingPaymentsCount={proStatus.pendingCount}
                 onResendVerification={handleResendVerification}
-                onNavigateTab={handleNavigateOverviewTab}
-                onOpenFocusTimer={() => setFocusTimerOpen(true)}
+                onNavigate={(path) => {
+                  const targetMap: Record<string, Parameters<typeof handleNavigateOverviewTab>[0]> = {
+                    '/app/studio': 'packs',
+                    '/app/tutor': 'tutor',
+                    '/app/mock-tests': 'mocks',
+                    '/app/saved': 'calendar',
+                    '/app/settings': 'settings',
+                  };
+                  const target = targetMap[path];
+                  if (target) {
+                    handleNavigateOverviewTab(target);
+                  } else {
+                    setActiveTab('overview');
+                  }
+                }}
                 onOpenAuth={() => {
                   setAuthModalMode('signin');
                   setAuthModalOpen(true);
